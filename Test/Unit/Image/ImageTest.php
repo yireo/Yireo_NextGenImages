@@ -2,7 +2,9 @@
 
 namespace Yireo\NextGenImages\Test\Unit\Image;
 
+use GdImage;
 use Yireo\NextGenImages\Image\Image;
+use Yireo\NextGenImages\Test\Util\ImageGenerator;
 use Yireo\NextGenImages\Util\UrlConvertor;
 use Yireo\NextGenImages\Test\Unit\AbstractTestCase;
 
@@ -64,5 +66,69 @@ class ImageTest extends AbstractTestCase
 
         $image = new Image('/tmp/pub/foobar.PNG', 'foobar.PNG');
         $this->assertEquals('image/png', $image->getMimetype());
+    }
+
+    public function testToStringReturnsUrl()
+    {
+        $image = new Image('/tmp/pub/foobar.jpg', '/media/foobar.jpg');
+        $this->assertSame('/media/foobar.jpg', (string)$image);
+    }
+
+    public function testSetSrcSet()
+    {
+        $image = new Image('/tmp/pub/foobar.jpg', '/media/foobar.jpg');
+        $this->assertNull($image->getSrcSet());
+
+        $image->setSrcSet('/media/foobar.jpg 1x');
+        $this->assertSame('/media/foobar.jpg 1x', $image->getSrcSet());
+    }
+
+    public function testGetCodeOnlyMatchesExtension()
+    {
+        $this->assertSame('png', (new Image('/tmp/pub/jpg/foobar', 'foobar'))->getCode());
+        $this->assertSame('jpeg', (new Image('/tmp/pub/foobar.png.jpg', 'foobar.png.jpg'))->getCode());
+        $this->assertSame('png', (new Image('/tmp/pub/foobar.webp.png', 'foobar.webp.png'))->getCode());
+    }
+
+    public function testGetGdImageWithMissingFile()
+    {
+        $image = new Image('/tmp/does-not-exist-'.uniqid().'.jpg', '/media/foobar.jpg');
+        $this->assertNull($image->getGdImage());
+    }
+
+    public function testGetGdImageWithPng()
+    {
+        $path = sys_get_temp_dir().'/ngi-image-test-'.uniqid().'.png';
+        file_put_contents($path, (new ImageGenerator())->getWhiteOnePixelImage());
+
+        try {
+            $this->assertInstanceOf(GdImage::class, (new Image($path, '/media/foobar.png'))->getGdImage());
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function testGetGdImageWithJpeg()
+    {
+        $path = sys_get_temp_dir().'/ngi-image-test-'.uniqid().'.jpg';
+        imagejpeg(imagecreatetruecolor(1, 1), $path);
+
+        try {
+            $this->assertInstanceOf(GdImage::class, (new Image($path, '/media/foobar.jpg'))->getGdImage());
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function testGetGdImageWithUnsupportedExtension()
+    {
+        $path = sys_get_temp_dir().'/ngi-image-test-'.uniqid().'.gif';
+        file_put_contents($path, 'GIF89a');
+
+        try {
+            $this->assertNull((new Image($path, '/media/foobar.gif'))->getGdImage());
+        } finally {
+            unlink($path);
+        }
     }
 }

@@ -120,6 +120,52 @@ class ReplaceBlockHtmlTest extends AbstractTestCase
         $this->assertSame('replaced', $transport->getData('html'));
     }
 
+    /**
+     * @dataProvider getFullPageCacheCases
+     */
+    #[DataProvider('getFullPageCacheCases')]
+    public function testFullPageCacheBlock(
+        mixed $ttl,
+        bool $depersonalized,
+        bool $shouldModifyOutput,
+        bool $expectReplace
+    ): void {
+        $block = $this->getMagentoMock(Template::class);
+        $block->method('getData')->willReturnCallback(fn ($key = '') => $key === 'ttl' ? $ttl : null);
+
+        $observer = $this->getObserver(
+            $this->getHtmlReplacer($expectReplace ? 1 : 0),
+            false,
+            new BlockRenderStack(),
+            false,
+            $depersonalized,
+            $shouldModifyOutput
+        );
+
+        $transport = new DataObject(['html' => self::HTML]);
+        $observer->execute($this->getEventObserver($block, $transport));
+        $this->assertSame($expectReplace ? 'replaced' : self::HTML, $transport->getData('html'));
+    }
+
+    public static function getFullPageCacheCases(): array
+    {
+        return [
+            'block with ttl' => [3600, false, true, true],
+            'block with ttl on depersonalized layout' => [3600, true, true, false],
+            'block without ttl' => [null, false, true, false],
+            'block with ttl but output should not be modified' => [3600, false, false, false],
+        ];
+    }
+
+    public function testEventWithoutBlockIsIgnored(): void
+    {
+        $observer = $this->getObserver($this->getHtmlReplacer(0), 'true', new BlockRenderStack());
+
+        $transport = new DataObject(['html' => self::HTML]);
+        $observer->execute(new Observer(['event' => new Event(['block' => null, 'transport' => $transport])]));
+        $this->assertSame(self::HTML, $transport->getData('html'));
+    }
+
     private function getHtmlReplacer(int $expectedCalls): HtmlReplacer
     {
         $htmlReplacer = $this->getMagentoMock(HtmlReplacer::class);
@@ -131,13 +177,16 @@ class ReplaceBlockHtmlTest extends AbstractTestCase
         HtmlReplacer $htmlReplacer,
         mixed $headerValue,
         BlockRenderStack $stack,
-        bool $convertCssBackgrounds = false
+        bool $convertCssBackgrounds = false,
+        bool $depersonalized = false,
+        bool $shouldModify = true
     ): ReplaceBlockHtml {
         $shouldModifyOutput = $this->getMagentoMock(ShouldModifyOutput::class);
-        $shouldModifyOutput->method('shouldModifyOutput')->willReturn(true);
+        $shouldModifyOutput->method('shouldModifyOutput')->willReturn($shouldModify);
 
         $config = $this->getMagentoMock(Config::class);
         $config->method('convertCssBackgrounds')->willReturn($convertCssBackgrounds);
+        $config->method('hasFullPageCacheEnabled')->willReturn($depersonalized);
 
         return new ReplaceBlockHtml(
             $htmlReplacer,

@@ -8,7 +8,9 @@ use Magento\Framework\View\Element\Text\ListText;
 use Magento\Framework\View\LayoutInterface;
 use Magento\TestFramework\Helper\Bootstrap;
 use Magento\TestFramework\ObjectManager;
+use Magento\PageCache\Model\DepersonalizeChecker;
 use Magento\TestFramework\Request;
+use Yireo\NextGenImages\Config\Config;
 use Yireo\NextGenImages\Observer\ReplaceBlockHtml;
 use Yireo\NextGenImages\Test\Integration\AbstractTestCase;
 use Yireo\NextGenImages\Test\Integration\Stub\WrappingHtmlReplacer;
@@ -48,7 +50,35 @@ class ReplaceBlockHtmlTest extends AbstractTestCase
         $this->assertSame(0, $htmlReplacer->calls);
     }
 
-    private function setupObserver(string $headerValue): WrappingHtmlReplacer
+    /**
+     * @magentoAppIsolation enabled
+     * @magentoConfigFixture current_store yireo_nextgenimages/settings/enabled 1
+     */
+    public function testFullPageCacheBlockIsProcessedOnNonCacheableLayout(): void
+    {
+        $htmlReplacer = $this->setupObserver('', false);
+
+        $html = $this->renderBlockWithTtl();
+
+        $this->assertSame(1, substr_count($html, '<picture>'));
+        $this->assertSame(1, $htmlReplacer->calls);
+    }
+
+    /**
+     * @magentoAppIsolation enabled
+     * @magentoConfigFixture current_store yireo_nextgenimages/settings/enabled 1
+     */
+    public function testFullPageCacheBlockIsSkippedOnDepersonalizedLayout(): void
+    {
+        $htmlReplacer = $this->setupObserver('', true);
+
+        $html = $this->renderBlockWithTtl();
+
+        $this->assertSame(0, substr_count($html, '<picture>'));
+        $this->assertSame(0, $htmlReplacer->calls);
+    }
+
+    private function setupObserver(string $headerValue, bool $depersonalize = false): WrappingHtmlReplacer
     {
         $objectManager = $this->getObjectManager();
 
@@ -59,11 +89,34 @@ class ReplaceBlockHtmlTest extends AbstractTestCase
         $htmlReplacer = new WrappingHtmlReplacer();
         $objectManager->removeSharedInstance(ReplaceBlockHtml::class);
         $objectManager->addSharedInstance(
-            $objectManager->create(ReplaceBlockHtml::class, ['htmlReplacer' => $htmlReplacer]),
+            $objectManager->create(ReplaceBlockHtml::class, [
+                'htmlReplacer' => $htmlReplacer,
+                'config' => $this->getConfig($depersonalize),
+            ]),
             ReplaceBlockHtml::class
         );
 
         return $htmlReplacer;
+    }
+
+    private function getConfig(bool $depersonalize): Config
+    {
+        $depersonalizeChecker = $this->createMock(DepersonalizeChecker::class);
+        $depersonalizeChecker->method('checkIfDepersonalize')->willReturn($depersonalize);
+
+        return $this->getObjectManager()->create(Config::class, ['depersonalizeChecker' => $depersonalizeChecker]);
+    }
+
+    private function renderBlockWithTtl(): string
+    {
+        $layout = $this->getObjectManager()->get(LayoutInterface::class);
+        $layout->getUpdate()->addHandle('default');
+
+        $block = $layout->createBlock(Text::class, 'ngi.esi.' . uniqid());
+        $block->setData('ttl', 3600);
+        $block->setText('<div><img src="/media/test.jpg" alt="test"/></div>');
+
+        return (string)$block->toHtml();
     }
 
     private function renderNestedBlocks(): string
