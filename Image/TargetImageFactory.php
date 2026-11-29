@@ -77,7 +77,7 @@ class TargetImageFactory
     {
         // phpcs:ignore
         $filename = basename($image->getPath());
-        $path = preg_replace('/\.(jpg|jpeg|png)$/', '', $filename);
+        $path = preg_replace('/\.(jpg|jpeg|png)$/i', '', $filename);
 
         return $path.$this->getTargetHash($image).'.'.$suffix;
     }

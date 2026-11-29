@@ -44,6 +44,48 @@ class TargetImageFactoryTest extends AbstractTestCase
         $this->assertEquals('/tmp/pub/example.webp', $webpImage->getPath());
     }
 
+    /**
+     * @dataProvider provideSourceFilenames
+     */
+    #[DataProvider('provideSourceFilenames')]
+    public function testSourceExtensionIsReplacedCaseInsensitive(string $filename, bool $addHash, string $expected)
+    {
+        $config = $this->getMagentoMock(Config::class);
+        $config->method('addHash')->willReturn($addHash);
+
+        $imageFactory = $this->getMagentoMock(ImageFactory::class);
+        $imageFactory->method('createFromPath')
+            ->willReturnCallback(fn (string $path) => new Image($path, '/example.webp'));
+
+        $writer = $this->getMagentoMock(WriteInterface::class);
+        $writer->method('getDriver')->willReturn($this->getMagentoMock(DriverInterface::class));
+        $filesystem = $this->getMagentoMock(Filesystem::class);
+        $filesystem->method('getDirectoryWrite')->willReturn($writer);
+
+        $targetImageFactory = new TargetImageFactory(
+            $this->getMagentoMock(DirectoryList::class),
+            $config,
+            $imageFactory,
+            $filesystem
+        );
+
+        $webpImage = $targetImageFactory->create(new Image('/tmp/pub/'.$filename, '/'.$filename), 'webp');
+        $expected = str_replace('{hash}', '-'.hash('crc32', '/tmp/pub/'.$filename), $expected);
+        $this->assertSame('/tmp/pub/'.$expected, $webpImage->getPath());
+    }
+
+    public static function provideSourceFilenames(): array
+    {
+        return [
+            ['photo.jpg', false, 'photo.webp'],
+            ['photo.JPG', false, 'photo.webp'],
+            ['photo.Jpeg', false, 'photo.webp'],
+            ['photo.PNG', false, 'photo.webp'],
+            ['photo.JPG', true, 'photo{hash}.webp'],
+            ['photo.gif', false, 'photo.gif.webp'],
+        ];
+    }
+
     public function testGetWithCacheTargetDirectory()
     {
         $config = $this->getMagentoMock(Config::class);
