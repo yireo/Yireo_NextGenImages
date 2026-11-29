@@ -1,5 +1,5 @@
 import {Page} from '@playwright/test';
-import {test, expect, configureNextGenImages, getRawHtmlOfHandles, hasConvertor} from './lib/next-gen-images';
+import {test, expect, configureNextGenImages, getRawHtmlOfHandles, hasConvertor, isThemeAvailable, themes} from './lib/next-gen-images';
 
 /**
  * The browser DOM silently drops duplicate attributes, so the raw HTML is checked instead.
@@ -58,17 +58,20 @@ function assertLoadingAttributes(imageTags: Record<string, string>, expected: Re
     }
 }
 
-test.describe('NextGenImages loading attribute', function () {
-    test.describe.configure({mode: 'serial'});
-    test.skip(!hasConvertor(), 'No convertor module (like Yireo_Webp2) is enabled');
+for (const theme of themes) {
+    test.describe(`NextGenImages loading attribute (${theme.name})`, function () {
+        test.describe.configure({mode: 'serial'});
+        test.skip(!isThemeAvailable(theme), `Theme ${theme.code} is not available`);
+        test.skip(!hasConvertor(), 'No convertor module (like Yireo_Webp2) is enabled');
 
-    test('adds a single loading attribute when lazy loading is enabled', async function ({page}) {
-        await configureNextGenImages(page, {'yireo_nextgenimages/settings/lazy_loading': 1});
-        assertLoadingAttributes(await getPictureImageTags(page), expectedWithLazyLoading);
-    });
+        test('adds a single loading attribute when lazy loading is enabled', async function ({page}) {
+            await configureNextGenImages(page, {'yireo_nextgenimages/settings/lazy_loading': 1}, theme);
+            assertLoadingAttributes(await getPictureImageTags(page), expectedWithLazyLoading);
+        });
 
-    test('keeps existing loading attributes when lazy loading is disabled', async function ({page}) {
-        await configureNextGenImages(page, {'yireo_nextgenimages/settings/lazy_loading': 0});
-        assertLoadingAttributes(await getPictureImageTags(page), expectedWithoutLazyLoading);
+        test('keeps existing loading attributes when lazy loading is disabled', async function ({page}) {
+            await configureNextGenImages(page, {'yireo_nextgenimages/settings/lazy_loading': 0}, theme);
+            assertLoadingAttributes(await getPictureImageTags(page), expectedWithoutLazyLoading);
+        });
     });
-});
+}

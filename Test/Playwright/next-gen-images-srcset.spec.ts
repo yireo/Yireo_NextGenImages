@@ -1,5 +1,5 @@
 import {Page} from '@playwright/test';
-import {test, expect, configureNextGenImages, getRawHtmlOfHandles, hasConvertor} from './lib/next-gen-images';
+import {test, expect, configureNextGenImages, getRawHtmlOfHandles, hasConvertor, isThemeAvailable, themes} from './lib/next-gen-images';
 
 /**
  * An image with a srcset should get a WebP source with a converted srcset, using local storage.
@@ -24,33 +24,37 @@ async function getContainerHtml(page: Page): Promise<string> {
     return container![1];
 }
 
-test.describe('NextGenImages with srcset', function () {
-    test.skip(!hasConvertor(), 'No convertor module (like Yireo_Webp2) is enabled');
+for (const theme of themes) {
+    test.describe(`NextGenImages with srcset (${theme.name})`, function () {
+        test.describe.configure({mode: 'serial'});
+        test.skip(!isThemeAvailable(theme), `Theme ${theme.code} is not available`);
+        test.skip(!hasConvertor(), 'No convertor module (like Yireo_Webp2) is enabled');
 
-    test('renders a WebP source with a converted srcset', async function ({page}) {
-        await configureNextGenImages(page);
-        const html = await getContainerHtml(page);
+        test('renders a WebP source with a converted srcset', async function ({page}) {
+            await configureNextGenImages(page, {}, theme);
+            const html = await getContainerHtml(page);
 
-        const picture = html.match(/<picture[^>]*>([\s\S]*?)<\/picture>/);
-        expect(picture, 'Picture').toBeTruthy();
+            const picture = html.match(/<picture[^>]*>([\s\S]*?)<\/picture>/);
+            expect(picture, 'Picture').toBeTruthy();
 
-        const webpSource = picture![1].match(/<source[^>]+type="image\/webp"[^>]*>/);
-        expect(webpSource, 'WebP source').toBeTruthy();
+            const webpSource = picture![1].match(/<source[^>]+type="image\/webp"[^>]*>/);
+            expect(webpSource, 'WebP source').toBeTruthy();
 
-        const srcSet = webpSource![0].match(/\ssrcset="([^"]+)"/);
-        expect(srcSet, 'srcset of WebP source').toBeTruthy();
+            const srcSet = webpSource![0].match(/\ssrcset="([^"]+)"/);
+            expect(srcSet, 'srcset of WebP source').toBeTruthy();
 
-        const entries = srcSet![1].split(',').map(entry => entry.trim().split(/\s+/));
-        expect(entries.map(entry => entry[1]), 'Descriptors').toEqual(['1x', '2x']);
-        expect(entries[0][0]).toMatch(/test-loading-attribute\.webp$/);
-        expect(entries[1][0]).toMatch(/test-srcset-2x\.webp$/);
+            const entries = srcSet![1].split(',').map(entry => entry.trim().split(/\s+/));
+            expect(entries.map(entry => entry[1]), 'Descriptors').toEqual(['1x', '2x']);
+            expect(entries[0][0]).toMatch(/test-loading-attribute\.webp$/);
+            expect(entries[1][0]).toMatch(/test-srcset-2x\.webp$/);
 
-        for (const [url] of entries) {
-            const response = await page.request.get(url);
-            expect(response.status(), `Response status of ${url}`).toBe(200);
-            expect(response.headers()['content-type']).toContain('image/webp');
-        }
+            for (const [url] of entries) {
+                const response = await page.request.get(url);
+                expect(response.status(), `Response status of ${url}`).toBe(200);
+                expect(response.headers()['content-type']).toContain('image/webp');
+            }
 
-        expect(picture![1], 'Original image as fallback').toMatch(/<img [^>]*srcset="[^"]*test-srcset-2x\.jpg 2x"/);
+            expect(picture![1], 'Original image as fallback').toMatch(/<img [^>]*srcset="[^"]*test-srcset-2x\.jpg 2x"/);
+        });
     });
-});
+}

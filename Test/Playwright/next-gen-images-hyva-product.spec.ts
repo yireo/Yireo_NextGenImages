@@ -1,0 +1,62 @@
+import {test, expect, configureNextGenImages, gotoOrSkip, hasConvertor, isThemeAvailable, themes} from './lib/next-gen-images';
+
+/**
+ * Hyva renders the gallery with Alpine.js. The module wraps initGallery() and initConfigurableOptions() to dispatch
+ * events, which a convertor module (like Yireo_Webp2) uses to swap images.
+ * Requires a convertor like Yireo_Webp2, Hyva and the Luma sample data.
+ */
+const hyva = themes.find(theme => theme.name === 'Hyva')!;
+const simpleProductUrl = '/joust-duffle-bag.html';
+const configurableProductUrl = '/chaz-kangeroo-hoodie.html';
+
+test.describe('NextGenImages on Hyva product pages', function () {
+    test.describe.configure({mode: 'serial'});
+    test.skip(!isThemeAvailable(hyva), `Theme ${hyva.code} is not available`);
+    test.skip(!hasConvertor(), 'No convertor module (like Yireo_Webp2) is enabled');
+
+    test.beforeEach(async function ({page}) {
+        await page.addInitScript(() => {
+            (window as any).ngiEvents = [];
+            for (const eventName of ['gallery-init', 'configurable-options-init']) {
+                document.addEventListener(eventName, event => {
+                    (window as any).ngiEvents.push({name: eventName, detail: JSON.stringify((event as CustomEvent).detail ?? null)});
+                });
+            }
+        });
+    });
+
+    test('dispatches gallery-init with WebP images', async function ({page}) {
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+
+        await configureNextGenImages(page, {}, hyva);
+        await gotoOrSkip(page, simpleProductUrl, 'Product not found (Luma sample data is not installed)');
+
+        await expect.poll(() => page.evaluate(() => (window as any).ngiEvents.map((event: any) => event.name)))
+            .toContain('gallery-init');
+        const detail = await page.evaluate(() => (window as any).ngiEvents.find((event: any) => event.name === 'gallery-init').detail);
+        expect(detail, 'Gallery data').toMatch(/"img_webp":"[^"]+\.webp"/);
+        expect(errors, 'Page errors').toEqual([]);
+    });
+
+    test('renders inline scripts with a CSP nonce', async function ({page}) {
+        await configureNextGenImages(page, {}, hyva);
+        await gotoOrSkip(page, simpleProductUrl, 'Product not found (Luma sample data is not installed)');
+
+        const script = page.locator('script', {hasText: 'originalInitGallery'});
+        await expect(script).toHaveCount(1);
+        expect(await script.evaluate(element => (element as HTMLScriptElement).nonce), 'Nonce').toBeTruthy();
+    });
+
+    test('dispatches configurable-options-init on configurable products', async function ({page}) {
+        const errors: string[] = [];
+        page.on('pageerror', error => errors.push(error.message));
+
+        await configureNextGenImages(page, {}, hyva);
+        await gotoOrSkip(page, configurableProductUrl, 'Product not found (Luma sample data is not installed)');
+
+        await expect.poll(() => page.evaluate(() => (window as any).ngiEvents.map((event: any) => event.name)))
+            .toContain('configurable-options-init');
+        expect(errors, 'Page errors').toEqual([]);
+    });
+});
