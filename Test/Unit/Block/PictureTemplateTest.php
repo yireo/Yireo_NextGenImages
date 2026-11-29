@@ -72,8 +72,51 @@ class PictureTemplateTest extends AbstractTestCase
         $this->assertStringNotContainsString('<svg', $html);
     }
 
-    private function render(string $tag, bool $addLazyLoading, array $images = []): string
+    public function testDebugCommentIsRenderedWhenDebugging()
     {
+        $html = $this->render('<img src="/media/a.png" alt="foo">', false, [], true);
+
+        $this->assertMatchesRegularExpression('/<picture>\\s*<!-- alt=&quot;foo&quot; -->/', $html);
+    }
+
+    public function testDebugCommentIsNotRenderedWithoutDebugging()
+    {
+        $html = $this->render('<img src="/media/a.png" alt="foo">', false);
+
+        $this->assertStringNotContainsString('<!--', $html);
+    }
+
+    /**
+     * @dataProvider provideSrcAttributes
+     */
+    #[DataProvider('provideSrcAttributes')]
+    public function testSourceUsesSrcSetAttributeMatchingSrcAttribute(string $srcAttribute, string $expected)
+    {
+        $webpImage = new Image('/tmp/pub/media/a.webp', '/media/a.webp');
+        $tag = '<img '.$srcAttribute.'="/media/a.png">';
+
+        $html = $this->render($tag, false, [$webpImage], false, $srcAttribute);
+
+        $regex = '/<source\\s+type="image\\/webp"\\s+'.preg_quote($expected, '/').'="\\/media\\/a\\.webp"/';
+        $this->assertMatchesRegularExpression($regex, $html);
+    }
+
+    public static function provideSrcAttributes(): array
+    {
+        return [
+            ['src', 'srcset'],
+            ['data-src', 'data-srcset'],
+            [':src', ':srcset'],
+        ];
+    }
+
+    private function render(
+        string $tag,
+        bool $addLazyLoading,
+        array $images = [],
+        bool $debug = false,
+        string $srcAttribute = 'src'
+    ): string {
         $picture = (new ReflectionClass(Picture::class))->newInstanceWithoutConstructor();
 
         $layout = $this->getMagentoMock(LayoutInterface::class);
@@ -81,10 +124,10 @@ class PictureTemplateTest extends AbstractTestCase
 
         $config = $this->getMagentoMock(Config::class);
         $config->method('addLazyLoading')->willReturn($addLazyLoading);
-        $config->method('isDebugging')->willReturn(false);
+        $config->method('isDebugging')->willReturn($debug);
 
         $image = $this->getMagentoMock(Image::class);
-        (new PictureFactory($layout, $config))->create($image, $images, $tag, 'src');
+        (new PictureFactory($layout, $config))->create($image, $images, $tag, $srcAttribute);
 
         $block = $picture;
         $escaper = $this->getMagentoMock(Escaper::class);

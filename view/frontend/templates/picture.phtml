@@ -20,7 +20,7 @@ $srcAttribute = $block->getSrcAttribute() ?? 'src';
 $srcSetAttribute = $srcAttribute.'set'; 
 ?>
 <picture<?= /* @noEscape */ $class ?>>
-    <?php if ($block->getDebug()): ?>
+    <?php if ($block->isDebug()): ?>
         <!-- <?= $escaper->escapeHtml($block->getOriginalAttributesAsString()) ?> -->
     <?php endif; ?>
   
