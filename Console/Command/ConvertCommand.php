@@ -6,6 +6,8 @@ use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Magento\Framework\Exception\FileSystemException;
+use Magento\Framework\View\Asset\File\NotFoundException;
 use Yireo\NextGenImages\Convertor\ConvertorListing;
 use Yireo\NextGenImages\Exception\ConvertorException;
 use Yireo\NextGenImages\Image\ImageFactory;
@@ -23,7 +25,7 @@ class ConvertCommand extends Command
     private $imageFactory;
 
     /**
-     * TestUriCommand constructor.
+     * ConvertCommand constructor.
      * @param ConvertorListing $convertorListing
      * @param ImageFactory $imageFactory
      * @param string|null $name
@@ -62,19 +64,27 @@ class ConvertCommand extends Command
         // phpcs:ignore
         if ($imagePath === false || !is_file($imagePath)) {
             $output->writeln('<error>Please supply a valid image</error>');
-            return -1;
+            return Command::FAILURE;
         }
 
+        try {
+            $image = $this->imageFactory->createFromPath($imagePath);
+        } catch (NotFoundException|FileSystemException $e) {
+            $output->writeln('<error>' . $e->getMessage() . '</error>');
+            return Command::FAILURE;
+        }
+
+        $result = Command::SUCCESS;
         foreach ($this->convertorListing->getConvertors() as $convertor) {
             try {
-                $image = $this->imageFactory->createFromPath($imagePath);
                 $newImage = $convertor->convertImage($image);
                 $output->writeln('Converted image to ' . $newImage->getPath());
-            } catch (ConvertorException $e) {
+            } catch (ConvertorException|NotFoundException|FileSystemException $e) {
                 $output->writeln('<error>' . $e->getMessage() . '</error>');
+                $result = Command::FAILURE;
             }
         }
 
-        return -1;
+        return $result;
     }
 }

@@ -7,6 +7,9 @@ use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
+use Magento\Framework\Exception\FileSystemException;
+use Magento\Framework\View\Asset\File\NotFoundException;
+use Yireo\NextGenImages\Exception\ConvertorException;
 use Yireo\NextGenImages\Image\ImageFactory;
 use Yireo\NextGenImages\Image\TargetImageFactory;
 use Yireo\NextGenImages\Util\File as FileUtil;
@@ -64,7 +67,29 @@ class TestUriCommand extends Command
      */
     protected function execute(InputInterface $input, OutputInterface $output): int
     {
-        $uri = (string)$input->getArgument('uri');
+        try {
+            $rows = $this->getRows((string)$input->getArgument('uri'));
+        } catch (ConvertorException|NotFoundException|FileSystemException $e) {
+            $output->writeln('<error>' . $e->getMessage() . '</error>');
+            return Command::FAILURE;
+        }
+
+        $table = new Table($output);
+        $table->setHeaders(['Check', 'Outcome']);
+        $table->setRows($rows);
+        $table->render();
+
+        return Command::SUCCESS;
+    }
+
+    /**
+     * @param string $uri
+     * @return array
+     * @throws ConvertorException
+     * @throws FileSystemException
+     */
+    private function getRows(string $uri): array
+    {
         $path = $this->fileUtil->resolve($uri);
 
         $rows = [];
@@ -85,12 +110,7 @@ class TestUriCommand extends Command
 
         $rows[] = ['Source is newer than target', $this->getYesNo($this->fileUtil->isNewerThan($path, $targetPath))];
 
-        $table = new Table($output);
-        $table->setHeaders(['Check', 'Outcome']);
-        $table->setRows($rows);
-        $table->render();
-
-        return -1;
+        return $rows;
     }
 
     /**
