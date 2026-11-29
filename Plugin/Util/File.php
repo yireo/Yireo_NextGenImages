@@ -12,6 +12,7 @@ use Magento\Framework\Filesystem\Directory\TargetDirectory;
 use Magento\Framework\Filesystem\Directory\ReadInterface;
 use Magento\RemoteStorage\Model\Config as RemoteStorageConfig;
 use Yireo\NextGenImages\Util\File as BaseFile;
+use Yireo\NextGenImages\Util\RemoteStoragePath;
 
 class File
 {
@@ -20,6 +21,8 @@ class File
     private ReadInterface $remoteDirectoryRead;
 
     private RemoteStorageConfig $remoteStorageConfig;
+
+    private TargetDirectory $targetDirectory;
 
     /**
      * @var array<string,bool>
@@ -37,6 +40,7 @@ class File
         Filesystem $filesystem
     ) {
         $this->remoteStorageConfig = $remoteStorageConfig;
+        $this->targetDirectory = $targetDirectory;
         $this->tmpDirectoryRead = $filesystem->getDirectoryRead(DirectoryList::TMP);
         $this->remoteDirectoryRead = $targetDirectory->getDirectoryRead(DirectoryList::ROOT);
     }
@@ -56,7 +60,8 @@ class File
 
         try {
             $relativePath = $this->tmpDirectoryRead->getRelativePath($filePath);
-            if ($this->remoteDirectoryRead->isExist($relativePath)) {
+            $remoteDirectoryRead = $this->getRemoteDirectoryRead($relativePath);
+            if ($remoteDirectoryRead->isExist(RemoteStoragePath::getRelativePath($relativePath))) {
                 $this->existingFiles[$filePath] = true;
                 return true;
             }
@@ -93,7 +98,8 @@ class File
 
         try {
             $tmpRelativePath = $this->tmpDirectoryRead->getRelativePath($filePath);
-            $stat = $this->remoteDirectoryRead->stat($tmpRelativePath);
+            $remoteDirectoryRead = $this->getRemoteDirectoryRead($tmpRelativePath);
+            $stat = $remoteDirectoryRead->stat(RemoteStoragePath::getRelativePath($tmpRelativePath));
         } catch (FileSystemException|ValidatorException $exception) {
             return null;
         }
@@ -103,5 +109,21 @@ class File
         }
 
         return $stat;
+    }
+
+    /**
+     * Get the remote storage directory that contains the path
+     *
+     * @param string $relativePath Path relative to the Magento root
+     * @return ReadInterface
+     */
+    private function getRemoteDirectoryRead(string $relativePath): ReadInterface
+    {
+        $directoryCode = RemoteStoragePath::getDirectoryCode($relativePath);
+        if ($directoryCode === DirectoryList::ROOT) {
+            return $this->remoteDirectoryRead;
+        }
+
+        return $this->targetDirectory->getDirectoryRead($directoryCode);
     }
 }

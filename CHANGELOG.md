@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Fixed
+- Remote storage: resolve tmp copies of `pub/media/...` and `pub/static/...` via the remote media and static directories, because Magento stores these under `media/` and `static/` instead of `pub/media/` and `pub/static/`
 
 ## [0.5.18] - 24 November 2026
 ### Security
