@@ -57,7 +57,7 @@ class AddImagesToConfigurableJsonConfigTest extends AbstractTestCase
 
         $imageCollector = $this->getMagentoMock(ImageCollector::class);
         $imageCollector->method('collect')->willReturnCallback(fn (string $url) => [
-            new Image('/tmp'.$url, preg_replace('/\.(jpg|png)$/', '.webp', $url)),
+            new Image('/tmp'.preg_replace('/\.(jpg|png)$/', '.webp', $url), preg_replace('/\.(jpg|png)$/', '.webp', $url)),
         ]);
 
         return new AddImagesToConfigurableJsonConfig($config, new Json(), $imageCollector);
