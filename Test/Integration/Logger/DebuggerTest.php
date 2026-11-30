@@ -2,13 +2,12 @@
 
 namespace Yireo\NextGenImages\Test\Integration\Logger;
 
+use Magento\Framework\App\Filesystem\DirectoryList;
 use Yireo\IntegrationTestHelper\Test\Integration\AbstractTestCase;
 use Yireo\NextGenImages\Logger\Debugger;
 
 class DebuggerTest extends AbstractTestCase
 {
-    private const LOG_FILE = BP.'/var/log/yireo_nextgenimages.log';
-
     /**
      * @magentoConfigFixture current_store yireo_nextgenimages/settings/log 1
      * @magentoConfigFixture current_store yireo_nextgenimages/settings/debug 0
@@ -18,8 +17,8 @@ class DebuggerTest extends AbstractTestCase
         $message = 'ngi-debugger-test-'.uniqid();
 
         $this->assertTrue($this->objectManager->create(Debugger::class)->debug($message, ['foo' => 'bar']));
-        $this->assertFileExists(self::LOG_FILE);
-        $this->assertStringContainsString($message.": array (\n  'foo' => 'bar',\n)", file_get_contents(self::LOG_FILE));
+        $this->assertFileExists($this->getLogFile());
+        $this->assertStringContainsString($message.": array (\n  'foo' => 'bar',\n)", file_get_contents($this->getLogFile()));
     }
 
     /**
@@ -31,6 +30,11 @@ class DebuggerTest extends AbstractTestCase
         $message = 'ngi-debugger-test-'.uniqid();
 
         $this->assertFalse($this->objectManager->create(Debugger::class)->debug($message));
-        $this->assertStringNotContainsString($message, is_file(self::LOG_FILE) ? file_get_contents(self::LOG_FILE) : '');
+        $this->assertStringNotContainsString($message, is_file($this->getLogFile()) ? file_get_contents($this->getLogFile()) : '');
+    }
+
+    private function getLogFile(): string
+    {
+        return $this->objectManager->get(DirectoryList::class)->getRoot().'/var/log/yireo_nextgenimages.log';
     }
 }
