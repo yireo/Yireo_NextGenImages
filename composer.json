@@ -28,6 +28,7 @@
     },
     "require-dev": {
         "bitexpert/phpstan-magento": "^0.42",
+        "ext-json": "*",
         "loki/magento2-functional-tests": "@dev",
         "phpstan/phpstan": "^2.0",
         "phpunit/phpunit": "^9.0|^10.0|^11.0",
