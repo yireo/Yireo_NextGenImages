@@ -8,7 +8,6 @@ use Yireo\NextGenImages\Config\Config;
 use Yireo\NextGenImages\Exception\ConvertorException;
 use Yireo\NextGenImages\Image\ImageCollector;
 use Yireo\NextGenImages\Logger\Debugger;
-use Yireo\Webp2\Convertor\Convertor;
 
 class AddImagesToConfigurableJsonConfig
 {
