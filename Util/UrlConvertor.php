@@ -86,9 +86,9 @@ class UrlConvertor
     {
         try {
             $mediaFolder = $this->getMediaFolder();
-            $realMediaFolder = $this->fileDriver->getRealPath($mediaFolder);
-            if (strpos($filename, $realMediaFolder) !== false) {
-                return str_replace($mediaFolder.'/', $this->getMediaUrl(), $filename);
+            $realMediaFolder = $this->fileDriver->getRealPath($mediaFolder) ?: $mediaFolder;
+            if (strpos($filename, $realMediaFolder) !== false || strpos($filename, $mediaFolder) !== false) {
+                return str_replace([$realMediaFolder.'/', $mediaFolder.'/'], $this->getMediaUrl(), $filename);
             }
         } catch (FileSystemException|NoSuchEntityException $e) {
             throw new NotFoundException((string)__('Media folder does not exist'));
@@ -96,18 +96,18 @@ class UrlConvertor
 
         try {
             $staticFolder = $this->getStaticFolder();
-            $realStaticFolder = $this->fileDriver->getRealPath($staticFolder);
-            if (strpos($filename, $realStaticFolder) !== false) {
-                return str_replace($this->getStaticFolder().'/', $this->getStaticUrl(), $filename);
+            $realStaticFolder = $this->fileDriver->getRealPath($staticFolder) ?: $staticFolder;
+            if (strpos($filename, $realStaticFolder) !== false || strpos($filename, $staticFolder) !== false) {
+                return str_replace([$realStaticFolder.'/', $staticFolder.'/'], $this->getStaticUrl(), $filename);
             }
         } catch (FileSystemException|NoSuchEntityException $e) {
             throw new NotFoundException((string)__('Static folder does not exist'));
         }
 
         $baseFolder = $this->getBaseFolder();
-        $realBaseFolder = $this->fileDriver->getRealPath($baseFolder);
-        if (strpos($filename, $realBaseFolder) !== false) {
-            return str_replace($this->getBaseFolder().'/', $this->getBaseUrl(), $filename);
+        $realBaseFolder = $this->fileDriver->getRealPath($baseFolder) ?: $baseFolder;
+        if (strpos($filename, $realBaseFolder) !== false || strpos($filename, $baseFolder) !== false) {
+            return str_replace([$realBaseFolder.'/', $baseFolder.'/'], $this->getBaseUrl(), $filename);
         }
 
         if (!preg_match('/^\//', $filename)) {
