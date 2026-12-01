@@ -367,6 +367,45 @@ class HtmlReplacerTest extends AbstractTestCase
         ];
     }
 
+    /**
+     * @return void
+     * @magentoAppArea frontend
+     * @magentoConfigFixture current_store yireo_nextgenimages/settings/enabled 1
+     * @magentoConfigFixture current_store yireo_nextgenimages/settings/convert_css_backgrounds 1
+     */
+    public function testCssBackgroundGetsImageSetWithFallback()
+    {
+        $om = ObjectManager::getInstance();
+        $mediaFolder = $this->copyXssImages();
+
+        $convertorListing = $om->create(ConvertorListing::class, [
+            'convertors' => [$om->create(FakeWebpConvertor::class)],
+        ]);
+        $imageCollector = $om->create(ImageCollector::class, ['convertorListing' => $convertorListing]);
+        $htmlReplacer = $om->create(HtmlReplacer::class, ['imageCollector' => $imageCollector]);
+
+        $webpUrl = str_replace('.jpg', '.webp', self::XSS_IMAGE_URL);
+        try {
+            $html = '<div style="background-image: url('.self::XSS_IMAGE_URL.');">'
+                .'<script>var url = "background: url('.self::XSS_IMAGE_URL.')";</script>'
+                .'</div>';
+            $resultingHtml = $htmlReplacer->replace($html);
+            $webpExists = file_exists($mediaFolder.'/test1.webp');
+        } finally {
+            $om->get(File::class)->deleteDirectory($mediaFolder);
+        }
+
+        $this->assertTrue($webpExists);
+        $this->assertSame(
+            '<div style="background-image: url('.self::XSS_IMAGE_URL.'); background-image: image-set('
+            ."url('".$webpUrl."') type('image/webp'), "
+            ."url('".self::XSS_IMAGE_URL."') type('image/jpeg'));\">"
+            .'<script>var url = "background: url('.self::XSS_IMAGE_URL.')";</script>'
+            .'</div>',
+            $resultingHtml
+        );
+    }
+
     private function copyXssImages(): string
     {
         $om = ObjectManager::getInstance();
