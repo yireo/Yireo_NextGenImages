@@ -5,9 +5,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.6.0] - 01 December 2026
+### Added
+- Add `image-set()` with the original image as fallback to inline CSS backgrounds and to PageBuilder desktop and mobile background images, instead of replacing the image URL everywhere in the block (#5)
+- Allow excluding a single image from conversion with the `data-nextgenimages-skip` attribute
+- Add next-gen image URLs (like `src_webp`) to cart item images in the cart customer data, for client-side rendered minicarts
+- Hyvä: support product listing swatch images on all Hyvä pages (search results, product widgets) and dispatch the new event `yireo-nextgenimages-product-item-image-update` (#89)
+
+### Changed
+- Keep the source extension in target filenames when the image hash is disabled (`photo.jpg.webp`), so a jpg and png with the same basename no longer overwrite each other; existing hashless images are regenerated once (#94)
+- Require `magento/module-checkout`
+
 ### Fixed
 - Build correct media and static URLs when `pub/media` or `pub/static` is a symlink, instead of falling back to the web URL with store code (#102)
-- Remote storage: resolve tmp copies of `pub/media/...` and `pub/static/...` via the remote media and static directories, because Magento stores these under `media/` and `static/` instead of `pub/media/` and `pub/static/`
+- Remote storage: resolve `pub/media` and `pub/static` paths via the remote media and static directories (#100)
+- Keep the resize query string (like `?width=320`) of optimized catalog images, so WebP/AVIF sources are no longer full-size images
+- Stray quotes or apostrophes in img tags no longer break following HTML and inline scripts (#86)
+- Skip images inside textarea and image URLs that are already converted
+- Hyvä scripts are no longer broken by Magento's HTML minifier (#104)
+- Console commands return proper exit codes and report image errors instead of throwing
+- Log messages when logging is enabled without debugging, and render the picture debug comment only in debug mode
+- Strip source file extensions case-insensitively
 
 ## [0.5.18] - 24 November 2026
 ### Security
