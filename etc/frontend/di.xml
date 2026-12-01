@@ -19,4 +19,8 @@
     <type name="Magento\Swatches\Block\Product\Renderer\Configurable">
         <plugin name="Yireo_NextGenImages::addImagesToSwatchJsonConfig" type="Yireo\NextGenImages\Plugin\AddImagesToSwatchJsonConfig"/>
     </type>
+
+    <type name="Magento\Checkout\CustomerData\ItemInterface">
+        <plugin name="Yireo_NextGenImages::addImagesToCustomerDataItem" type="Yireo\NextGenImages\Plugin\AddImagesToCustomerDataItem"/>
+    </type>
 </config>
