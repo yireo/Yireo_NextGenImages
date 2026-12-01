@@ -208,6 +208,69 @@ class HtmlReplacerTest extends AbstractTestCase
         $this->assertLessThan(5, $duration, 'Replacing many images in a large HTML document is too slow');
     }
 
+    /**
+     * @dataProvider providePageBuilderBackgroundImages
+     */
+    #[DataProvider('providePageBuilderBackgroundImages')]
+    public function testPageBuilderMobileBackgroundImage(bool $convertCssBackgrounds, array $expectedUrls)
+    {
+        $collectedUrls = [];
+        $imageCollector = $this->getMagentoMock(ImageCollector::class);
+        $imageCollector->method('collect')->willReturnCallback(function (string $url) use (&$collectedUrls) {
+            $collectedUrls[] = $url;
+            $webpUrl = preg_replace('/\.jpg$/', '.webp', $url);
+
+            return [new Image('/tmp/pub'.parse_url($webpUrl, PHP_URL_PATH), $webpUrl)];
+        });
+
+        $urlConvertor = $this->getMagentoMock(UrlConvertor::class);
+        $urlConvertor->method('isLocal')->willReturn(true);
+
+        $config = $this->getMagentoMock(Config::class);
+        $config->method('convertCssBackgrounds')->willReturn($convertCssBackgrounds);
+
+        $htmlReplacer = new HtmlReplacer(
+            $urlConvertor,
+            $imageCollector,
+            $this->getMagentoMock(PictureFactory::class),
+            $this->getMagentoMock(ImageFactory::class),
+            $config,
+            $this->getMagentoMock(DomUtils::class)
+        );
+
+        $html = self::getPageBuilderBannerHtml('jpg');
+        $expectedHtml = $convertCssBackgrounds ? self::getPageBuilderBannerHtml('webp') : $html;
+
+        $this->assertSame($expectedHtml, $htmlReplacer->replace($html));
+        $this->assertSame($expectedUrls, $collectedUrls);
+    }
+
+    public static function providePageBuilderBackgroundImages(): array
+    {
+        return [
+            'css backgrounds enabled' => [
+                true,
+                ['http://localhost/media/wysiwyg/desktop.jpg', 'http://localhost/media/wysiwyg/mobile.jpg'],
+            ],
+            'css backgrounds disabled' => [false, []],
+        ];
+    }
+
+    private static function getPageBuilderBannerHtml(string $extension): string
+    {
+        $desktop = 'http://localhost/media/wysiwyg/desktop.'.$extension;
+        $mobile = 'http://localhost/media/wysiwyg/mobile.'.$extension;
+
+        return '<div data-content-type="banner" data-appearance="poster" data-element="main">'
+            .'<div class="pagebuilder-banner-wrapper background-image-6750a1b2c3d4e" data-background-images="'
+            .'{\&quot;desktop_image\&quot;:\&quot;'.$desktop.'\&quot;,\&quot;mobile_image\&quot;:\&quot;'.$mobile.'\&quot;}"'
+            .' data-background-type="image" data-element="wrapper"></div>'
+            .'<style type="text/css">.background-image-6750a1b2c3d4e {background-image: url('.$desktop.');}'
+            .'@media only screen and (max-width: 768px) {.background-image-6750a1b2c3d4e '
+            .'{background-image: url('.$mobile.');}}</style>'
+            .'</div>';
+    }
+
     public function testSrcSetWithInjectedDescriptorIsSkipped()
     {
         $html = '<div><img srcset="/media/a.jpg 1x&quot;&gt;&lt;svg onload=alert(1)&gt;" alt="a"></div>';
