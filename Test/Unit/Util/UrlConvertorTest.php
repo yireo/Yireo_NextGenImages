@@ -2,6 +2,7 @@
 
 namespace Yireo\NextGenImages\Test\Unit\Util;
 
+use Magento\Framework\App\Filesystem\DirectoryList as FilesystemDirectoryList;
 use Magento\Framework\Exception\NoSuchEntityException;
 use Magento\Framework\Filesystem\DirectoryList;
 use Magento\Framework\Filesystem\Driver\File;
@@ -215,6 +216,118 @@ class UrlConvertorTest extends TestCase
     }
 
     /**
+     * @dataProvider provideFilenamesInSymlinkedStaticFolder
+     */
+    #[DataProvider('provideFilenamesInSymlinkedStaticFolder')]
+    public function testGetUrlFromFilenameWithSymlinkedStaticFolder(string $filename)
+    {
+        $urlConvertor = $this->getUrlConvertorWithRealPaths(
+            ['/var/www/html/pub/static' => '/data/releases/2/pub/static'],
+            'http://localhost/en/'
+        );
+
+        $this->assertSame(
+            'http://static/frontend/Magento/luma/en_US/sample.webp',
+            $urlConvertor->getUrlFromFilename($filename)
+        );
+    }
+
+    public static function provideFilenamesInSymlinkedStaticFolder(): array
+    {
+        return [
+            'unresolved path' => ['/var/www/html/pub/static/frontend/Magento/luma/en_US/sample.webp'],
+            'resolved path' => ['/data/releases/2/pub/static/frontend/Magento/luma/en_US/sample.webp'],
+        ];
+    }
+
+    public function testGetUrlFromFilenameWhenRealPathIsNotAvailable()
+    {
+        $fileDriverMock = $this->createMock(File::class);
+        $fileDriverMock->method('getRealPath')->willReturn(false);
+
+        $urlConvertor = new UrlConvertor(
+            $this->getStoreManagerMock('http://localhost/en/'),
+            $this->getDirectoryListMock(),
+            $fileDriverMock
+        );
+
+        $this->assertSame(
+            'http://cdn/catalog/sample.webp',
+            $urlConvertor->getUrlFromFilename('/var/www/html/pub/media/catalog/sample.webp')
+        );
+        $this->assertSame(
+            'http://static/sample.webp',
+            $urlConvertor->getUrlFromFilename('/var/www/html/pub/static/sample.webp')
+        );
+        $this->assertSame(
+            'http://localhost/en/sample.webp',
+            $urlConvertor->getUrlFromFilename('/var/www/html/pub/sample.webp')
+        );
+    }
+
+    public function testGetUrlFromFilenameUsesWebUrlForFileInBaseFolder()
+    {
+        $urlConvertor = $this->getUrlConvertorWithRealPaths(
+            ['/var/www/html/pub/media' => '/data/shared/pub/media'],
+            'http://localhost/en/'
+        );
+
+        $this->assertSame(
+            'http://localhost/en/errors/sample.webp',
+            $urlConvertor->getUrlFromFilename('/var/www/html/pub/errors/sample.webp')
+        );
+    }
+
+    public function testGetUrlFromFilenameOnlyMatchesFolderAsPrefix()
+    {
+        $urlConvertor = $this->getUrlConvertorWithRealPaths([], 'http://localhost/en/');
+
+        $this->expectException(NotFoundException::class);
+        $urlConvertor->getUrlFromFilename('/tmp/var/www/html/pub/media/catalog/sample.webp');
+    }
+
+    public function testGetUrlFromFilenameDoesNotMatchSiblingFolderWithSamePrefix()
+    {
+        $urlConvertor = $this->getUrlConvertorWithRealPaths([], 'http://localhost/en/');
+
+        $this->assertSame(
+            'http://localhost/en/media_backup/sample.webp',
+            $urlConvertor->getUrlFromFilename('/var/www/html/pub/media_backup/sample.webp')
+        );
+    }
+
+    public function testGetUrlFromFilenameWhenRealPathIsPartOfUnresolvedPath()
+    {
+        $urlConvertor = $this->getUrlConvertorWithRealPaths(
+            ['/var/www/html/pub/media' => '/html/pub/media'],
+            'http://localhost/en/'
+        );
+
+        $this->assertSame(
+            'http://cdn/catalog/sample.webp',
+            $urlConvertor->getUrlFromFilename('/var/www/html/pub/media/catalog/sample.webp')
+        );
+        $this->assertSame(
+            'http://cdn/catalog/sample.webp',
+            $urlConvertor->getUrlFromFilename('/html/pub/media/catalog/sample.webp')
+        );
+    }
+
+    private function getUrlConvertorWithRealPaths(array $realPaths, string $webUrl): UrlConvertor
+    {
+        $fileDriverMock = $this->createMock(File::class);
+        $fileDriverMock->method('getRealPath')->willReturnCallback(
+            fn (string $path) => $realPaths[$path] ?? $path
+        );
+
+        return new UrlConvertor(
+            $this->getStoreManagerMock($webUrl),
+            $this->getDirectoryListMock(),
+            $fileDriverMock
+        );
+    }
+
+    /**
      * @param string $baseUrl
      * @return UrlInterface
      */
@@ -262,7 +375,11 @@ class UrlConvertorTest extends TestCase
             ->getMock();
 
         $directoryListMock->method('getRoot')->willReturn('/var/www/html');
-        $directoryListMock->method('getPath')->willReturn('/var/www/html/pub/media');
+        $directoryListMock->method('getPath')->willReturnCallback(
+            fn (string $code) => $code === FilesystemDirectoryList::STATIC_VIEW
+                ? '/var/www/html/pub/static'
+                : '/var/www/html/pub/media'
+        );
 
         return $directoryListMock;
     }

@@ -85,29 +85,26 @@ class UrlConvertor
     public function getUrlFromFilename(string $filename): string
     {
         try {
-            $mediaFolder = $this->getMediaFolder();
-            $realMediaFolder = $this->fileDriver->getRealPath($mediaFolder) ?: $mediaFolder;
-            if (strpos($filename, $realMediaFolder) !== false || strpos($filename, $mediaFolder) !== false) {
-                return str_replace([$realMediaFolder.'/', $mediaFolder.'/'], $this->getMediaUrl(), $filename);
+            $relativePath = $this->getRelativePath($filename, $this->getMediaFolder());
+            if ($relativePath !== null) {
+                return $this->getMediaUrl().$relativePath;
             }
         } catch (FileSystemException|NoSuchEntityException $e) {
             throw new NotFoundException((string)__('Media folder does not exist'));
         }
 
         try {
-            $staticFolder = $this->getStaticFolder();
-            $realStaticFolder = $this->fileDriver->getRealPath($staticFolder) ?: $staticFolder;
-            if (strpos($filename, $realStaticFolder) !== false || strpos($filename, $staticFolder) !== false) {
-                return str_replace([$realStaticFolder.'/', $staticFolder.'/'], $this->getStaticUrl(), $filename);
+            $relativePath = $this->getRelativePath($filename, $this->getStaticFolder());
+            if ($relativePath !== null) {
+                return $this->getStaticUrl().$relativePath;
             }
         } catch (FileSystemException|NoSuchEntityException $e) {
             throw new NotFoundException((string)__('Static folder does not exist'));
         }
 
-        $baseFolder = $this->getBaseFolder();
-        $realBaseFolder = $this->fileDriver->getRealPath($baseFolder) ?: $baseFolder;
-        if (strpos($filename, $realBaseFolder) !== false || strpos($filename, $baseFolder) !== false) {
-            return str_replace([$realBaseFolder.'/', $baseFolder.'/'], $this->getBaseUrl(), $filename);
+        $relativePath = $this->getRelativePath($filename, $this->getBaseFolder());
+        if ($relativePath !== null) {
+            return $this->getBaseUrl().$relativePath;
         }
 
         if (!preg_match('/^\//', $filename)) {
@@ -115,6 +112,25 @@ class UrlConvertor
         }
 
         throw new NotFoundException((string)__('Filename "'.$filename.'" is not matched with an URL'));
+    }
+
+    /**
+     * @param string $filename
+     * @param string $folder
+     * @return string|null
+     * @throws FileSystemException
+     */
+    private function getRelativePath(string $filename, string $folder): ?string
+    {
+        $folders = array_unique([$folder, $this->fileDriver->getRealPath($folder) ?: $folder]);
+        foreach ($folders as $candidateFolder) {
+            $prefix = rtrim($candidateFolder, '/').'/';
+            if (str_starts_with($filename, $prefix)) {
+                return substr($filename, strlen($prefix));
+            }
+        }
+
+        return null;
     }
 
     /**
