@@ -1,6 +1,7 @@
 {
     "module_name": "Yireo_NextGenImages",
     "sequence": [
+        "Hyva_Theme",
         "Magento_Backend",
         "Magento_Catalog",
         "Magento_Checkout",
