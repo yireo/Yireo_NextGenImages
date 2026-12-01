@@ -18,6 +18,17 @@ class HtmlReplacer
     // Quotes only delimit an attribute value directly after "=", so stray quotes can't make a match overrun
     private const IMAGE_TAG_BODY_REGEX = '(?>=\s*"[^"]*"|=\s*\'[^\']*\'|[^>])*+';
 
+    private const CSS_BACKGROUND_SCAN_REGEX = '/<!--.*?-->|<(script|style|textarea)\b.*?<\/\1\s*>|<[a-z][^\s\/>]*'
+        .self::IMAGE_TAG_BODY_REGEX.'>/is';
+
+    private const TAG_ATTRIBUTE_REGEX = '/(?<=\s)([^\s"\'>\/=]+)(?:(\s*=\s*)("[^"]*"|\'[^\']*\'|[^\s>]*))?/';
+
+    private const CSS_BACKGROUND_DECLARATION_REGEX = '/(?<![\w-])background(?:-image)?\s*:([^;]*)/i';
+
+    private const CSS_URL_REGEX = '/url\(\s*(["\']?)([\w\/.~%+:@-]+)\1\s*\)/i';
+
+    private const CSS_SAFE_URL_REGEX = '/^[\w\/.~%+:@-]+$/';
+
     /**
      * @var UrlConvertor
      */
@@ -52,6 +63,11 @@ class HtmlReplacer
      * @var string
      */
     private $markerPrefix;
+
+    /**
+     * @var array<string, string[]>
+     */
+    private $cssImageSetCache = [];
 
     /**
      * Constructor.
@@ -331,28 +347,145 @@ class HtmlReplacer
             return $html;
         }
 
-        $regex = '/background(-image)?:\s*url\(\s*[\'"]?(https?:\/\/[^")]+\.(png|jpg|jpeg))[\'"]?\s*\)/msi';
-        if (preg_match_all($regex, $html, $matches) === false) {
+        if (stripos($html, 'background') === false || stripos($html, 'url(') === false) {
             return $html;
         }
 
-        foreach ($matches[2] as $imageUrl) {
-            if (!$this->isAllowedByImageUrl($imageUrl)) {
-                continue;
-            }
+        return preg_replace_callback(
+            self::CSS_BACKGROUND_SCAN_REGEX,
+            function (array $matches): string {
+                if (!empty($matches[1]) || str_starts_with($matches[0], '<!--')) {
+                    return $matches[0];
+                }
 
-            $sourceImages = $this->imageCollector->collect($imageUrl);
+                return $this->replaceStyleAttributeInTag($matches[0]);
+            },
+            $html
+        ) ?? $html;
+    }
 
-            if (empty($sourceImages)) {
-                continue;
-            }
-
-            if (isset($sourceImages[0])) {
-                $html = str_replace($imageUrl, $sourceImages[0]->getUrl(), $html);
-            }
+    /**
+     * @param string $tag
+     * @return string
+     */
+    private function replaceStyleAttributeInTag(string $tag): string
+    {
+        if (stripos($tag, 'style') === false) {
+            return $tag;
         }
 
-        return $html;
+        return preg_replace_callback(
+            self::TAG_ATTRIBUTE_REGEX,
+            function (array $matches): string {
+                $value = $matches[3] ?? '';
+                $quote = $value[0] ?? '';
+                if (strtolower($matches[1]) !== 'style' || ($quote !== '"' && $quote !== "'")) {
+                    return $matches[0];
+                }
+
+                $style = substr($value, 1, -1);
+                $newStyle = $this->replaceBackgroundsInStyle($style, $quote === '"' ? "'" : '"');
+
+                return $matches[1].$matches[2].$quote.$newStyle.$quote;
+            },
+            $tag
+        ) ?? $tag;
+    }
+
+    /**
+     * @param string $style
+     * @param string $quote
+     * @return string
+     */
+    private function replaceBackgroundsInStyle(string $style, string $quote): string
+    {
+        if (stripos($style, 'image-set(') !== false) {
+            return $style;
+        }
+
+        return preg_replace_callback(
+            self::CSS_BACKGROUND_DECLARATION_REGEX,
+            function (array $matches) use ($quote): string {
+                if (substr_count(strtolower($matches[1]), 'url(') !== 1) {
+                    return $matches[0];
+                }
+
+                if (!preg_match(self::CSS_URL_REGEX, $matches[1], $urlMatches)) {
+                    return $matches[0];
+                }
+
+                $imageSet = $this->getCssImageSet($urlMatches[2], $quote);
+                if ($imageSet === '') {
+                    return $matches[0];
+                }
+
+                $important = stripos($matches[1], '!important') !== false ? ' !important' : '';
+
+                return rtrim($matches[0], " \f\n\r\t\v\x00").'; background-image: '.$imageSet.$important;
+            },
+            $style
+        ) ?? $style;
+    }
+
+    /**
+     * @param string $imageUrl
+     * @param string $quote
+     * @return string
+     */
+    private function getCssImageSet(string $imageUrl, string $quote): string
+    {
+        if (!array_key_exists($imageUrl, $this->cssImageSetCache)) {
+            $this->cssImageSetCache[$imageUrl] = $this->getCssImageSetCandidates($imageUrl);
+        }
+
+        $candidates = $this->cssImageSetCache[$imageUrl];
+        if (empty($candidates)) {
+            return '';
+        }
+
+        $items = [];
+        foreach ($candidates as $url => $mimetype) {
+            $items[] = 'url('.$quote.$url.$quote.') type('.$quote.$mimetype.$quote.')';
+        }
+
+        return 'image-set('.implode(', ', $items).')';
+    }
+
+    /**
+     * @param string $imageUrl
+     * @return string[]
+     */
+    private function getCssImageSetCandidates(string $imageUrl): array
+    {
+        if (!$this->isAllowedByImageUrl($imageUrl)) {
+            return [];
+        }
+
+        try {
+            $originalImage = $this->imageFactory->createFromUrl($imageUrl);
+        } catch (NotFoundException|FileSystemException $exception) {
+            return [];
+        }
+
+        $originalMimetype = $originalImage->getMimetype();
+        $candidates = [];
+        foreach ($this->imageCollector->collectFromImage($originalImage) as $image) {
+            $url = $image->getUrl();
+            $mimetype = $image->getMimetype();
+            if ($mimetype === $originalMimetype || !preg_match(self::CSS_SAFE_URL_REGEX, $url)) {
+                continue;
+            }
+
+            $candidates[$url] = $mimetype;
+        }
+
+        if (empty($candidates)) {
+            return [];
+        }
+
+        $candidates[$imageUrl] = $originalMimetype;
+
+        return $candidates;
     }
 
     /**
