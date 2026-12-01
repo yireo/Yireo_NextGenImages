@@ -1,0 +1,16 @@
+<?php declare(strict_types=1);
+
+use Magento\Framework\Escaper;
+use Magento\Framework\View\Element\Template;
+
+/** @version 0.5.18 */
+/** @var Template $block */
+/** @var Escaper $escaper */
+
+$jpgImageUrl = $escaper->escapeUrl($block->getViewFileUrl('Yireo_NextGenImages::images/test-same-basename.jpg'));
+$pngImageUrl = $escaper->escapeUrl($block->getViewFileUrl('Yireo_NextGenImages::images/test-same-basename.png'));
+?>
+<div id="yireo-nextgenimages-test-same-basename">
+    <img src="<?= /* @noEscape */ $jpgImageUrl ?>" alt="jpg">
+    <img src="<?= /* @noEscape */ $pngImageUrl ?>" alt="png">
+</div>
