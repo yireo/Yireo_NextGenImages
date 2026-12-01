@@ -210,35 +210,19 @@ class HtmlReplacerTest extends AbstractTestCase
     #[DataProvider('providePageBuilderBackgroundImages')]
     public function testPageBuilderMobileBackgroundImage(bool $convertCssBackgrounds, array $expectedUrls)
     {
-        $collectedUrls = [];
-        $imageCollector = $this->getMagentoMock(ImageCollector::class);
-        $imageCollector->method('collect')->willReturnCallback(function (string $url) use (&$collectedUrls) {
-            $collectedUrls[] = $url;
-            $webpUrl = preg_replace('/\.jpg$/', '.webp', $url);
+        $html = self::getPageBuilderBannerHtml('', '');
+        $expectedHtml = $html;
+        if ($convertCssBackgrounds) {
+            $expectedHtml = self::getPageBuilderBannerHtml(
+                self::getPageBuilderImageSet('desktop'),
+                self::getPageBuilderImageSet('mobile')
+            );
+        }
 
-            return [new Image('/tmp/pub'.parse_url($webpUrl, PHP_URL_PATH), $webpUrl)];
-        });
-
-        $urlConvertor = $this->getMagentoMock(UrlConvertor::class);
-        $urlConvertor->method('isLocal')->willReturn(true);
-
-        $config = $this->getMagentoMock(Config::class);
-        $config->method('convertCssBackgrounds')->willReturn($convertCssBackgrounds);
-
-        $htmlReplacer = new HtmlReplacer(
-            $urlConvertor,
-            $imageCollector,
-            $this->getMagentoMock(PictureFactory::class),
-            $this->getMagentoMock(ImageFactory::class),
-            $config,
-            $this->getMagentoMock(DomUtils::class)
-        );
-
-        $html = self::getPageBuilderBannerHtml('jpg');
-        $expectedHtml = $convertCssBackgrounds ? self::getPageBuilderBannerHtml('webp') : $html;
+        $htmlReplacer = $this->getHtmlReplacerForCssBackgrounds($convertCssBackgrounds);
 
         $this->assertSame($expectedHtml, $htmlReplacer->replace($html));
-        $this->assertSame($expectedUrls, $collectedUrls);
+        $this->assertSame($expectedUrls, $this->collectedUrls);
     }
 
     public static function providePageBuilderBackgroundImages(): array
@@ -252,18 +236,35 @@ class HtmlReplacerTest extends AbstractTestCase
         ];
     }
 
-    private static function getPageBuilderBannerHtml(string $extension): string
+    public function testPageBuilderStyleElementWithoutBackgroundClassIsNotReplaced()
     {
-        $desktop = 'http://localhost/media/wysiwyg/desktop.'.$extension;
-        $mobile = 'http://localhost/media/wysiwyg/mobile.'.$extension;
+        $html = '<style type="text/css">.background-image {background-image: url(/media/a.jpg);}'
+            .'.banner-6750a1b2c3d4e {background-image: url(/media/a.jpg);}</style>';
+
+        $this->assertSame($html, $this->getHtmlReplacerForCssBackgrounds()->replace($html));
+    }
+
+    private static function getPageBuilderImageSet(string $name): string
+    {
+        $url = 'http://localhost/media/wysiwyg/'.$name;
+
+        return "; background-image: image-set(url('".$url.".avif') type('image/avif'), "
+            ."url('".$url.".webp') type('image/webp'), url('".$url.".jpg') type('image/jpeg'))";
+    }
+
+    private static function getPageBuilderBannerHtml(string $desktopImageSet, string $mobileImageSet): string
+    {
+        $desktop = 'http://localhost/media/wysiwyg/desktop.jpg';
+        $mobile = 'http://localhost/media/wysiwyg/mobile.jpg';
 
         return '<div data-content-type="banner" data-appearance="poster" data-element="main">'
             .'<div class="pagebuilder-banner-wrapper background-image-6750a1b2c3d4e" data-background-images="'
             .'{\&quot;desktop_image\&quot;:\&quot;'.$desktop.'\&quot;,\&quot;mobile_image\&quot;:\&quot;'.$mobile.'\&quot;}"'
             .' data-background-type="image" data-element="wrapper"></div>'
-            .'<style type="text/css">.background-image-6750a1b2c3d4e {background-image: url('.$desktop.');}'
+            .'<style type="text/css">.background-image-6750a1b2c3d4e {background-image: url('.$desktop.')'
+            .$desktopImageSet.';}'
             .'@media only screen and (max-width: 768px) {.background-image-6750a1b2c3d4e '
-            .'{background-image: url('.$mobile.');}}</style>'
+            .'{background-image: url('.$mobile.')'.$mobileImageSet.';}}</style>'
             .'</div>';
     }
 

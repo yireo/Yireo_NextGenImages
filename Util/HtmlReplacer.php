@@ -29,6 +29,8 @@ class HtmlReplacer
 
     private const CSS_SAFE_URL_REGEX = '/^[\w\/.~%+:@-]+$/';
 
+    private const PAGEBUILDER_BACKGROUND_RULE_REGEX = '/(\.background-image-[0-9a-f]+\s*\{)([^{}<]*)\}/i';
+
     /**
      * @var UrlConvertor
      */
@@ -354,6 +356,10 @@ class HtmlReplacer
         return preg_replace_callback(
             self::CSS_BACKGROUND_SCAN_REGEX,
             function (array $matches): string {
+                if (!empty($matches[1]) && strtolower($matches[1]) === 'style') {
+                    return $this->replacePageBuilderBackgroundsInStyleElement($matches[0]);
+                }
+
                 if (!empty($matches[1]) || str_starts_with($matches[0], '<!--')) {
                     return $matches[0];
                 }
@@ -362,6 +368,25 @@ class HtmlReplacer
             },
             $html
         ) ?? $html;
+    }
+
+    /**
+     * @param string $styleElement
+     * @return string
+     */
+    private function replacePageBuilderBackgroundsInStyleElement(string $styleElement): string
+    {
+        if (stripos($styleElement, '.background-image-') === false) {
+            return $styleElement;
+        }
+
+        return preg_replace_callback(
+            self::PAGEBUILDER_BACKGROUND_RULE_REGEX,
+            function (array $matches): string {
+                return $matches[1].$this->replaceBackgroundsInStyle($matches[2], "'").'}';
+            },
+            $styleElement
+        ) ?? $styleElement;
     }
 
     /**

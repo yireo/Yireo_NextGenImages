@@ -377,10 +377,14 @@ class HtmlReplacerTest extends AbstractTestCase
      */
     public function testPageBuilderMobileBackgroundImageIsConverted()
     {
-        $html = self::getPageBuilderBannerHtml('jpg');
+        $html = self::getPageBuilderBannerHtml('', '');
         [$resultingHtml, $webpFiles] = $this->replacePageBuilderHtml($html);
 
-        $this->assertSame(self::getPageBuilderBannerHtml('webp'), $resultingHtml);
+        $expectedHtml = self::getPageBuilderBannerHtml(
+            self::getPageBuilderImageSet('desktop'),
+            self::getPageBuilderImageSet('mobile')
+        );
+        $this->assertSame($expectedHtml, $resultingHtml);
         $this->assertSame([true, true], $webpFiles);
     }
 
@@ -391,7 +395,7 @@ class HtmlReplacerTest extends AbstractTestCase
      */
     public function testPageBuilderMobileBackgroundImageIsSkippedWhenCssBackgroundsAreDisabled()
     {
-        $html = self::getPageBuilderBannerHtml('jpg');
+        $html = self::getPageBuilderBannerHtml('', '');
         [$resultingHtml, $webpFiles] = $this->replacePageBuilderHtml($html);
 
         $this->assertSame($html, $resultingHtml);
@@ -422,8 +426,8 @@ class HtmlReplacerTest extends AbstractTestCase
         try {
             $resultingHtml = $htmlReplacer->replace($html);
             $webpFiles = [
-                file_exists($mediaFolder.'/desktop.webp'),
-                file_exists($mediaFolder.'/mobile.webp'),
+                file_exists($mediaFolder.'/desktop.jpg.webp'),
+                file_exists($mediaFolder.'/mobile.jpg.webp'),
             ];
         } finally {
             $fileDriver->deleteDirectory($mediaFolder);
@@ -432,18 +436,27 @@ class HtmlReplacerTest extends AbstractTestCase
         return [$resultingHtml, $webpFiles];
     }
 
-    private static function getPageBuilderBannerHtml(string $extension): string
+    private static function getPageBuilderImageSet(string $name): string
     {
-        $desktop = self::PAGEBUILDER_IMAGE_URL.'desktop.'.$extension;
-        $mobile = self::PAGEBUILDER_IMAGE_URL.'mobile.'.$extension;
+        $url = self::PAGEBUILDER_IMAGE_URL.$name.'.jpg';
+
+        return "; background-image: image-set(url('".$url.".webp') type('image/webp'), "
+            ."url('".$url."') type('image/jpeg'))";
+    }
+
+    private static function getPageBuilderBannerHtml(string $desktopImageSet, string $mobileImageSet): string
+    {
+        $desktop = self::PAGEBUILDER_IMAGE_URL.'desktop.jpg';
+        $mobile = self::PAGEBUILDER_IMAGE_URL.'mobile.jpg';
 
         return '<div data-content-type="banner" data-appearance="poster" data-element="main">'
             .'<div class="pagebuilder-banner-wrapper background-image-6750a1b2c3d4e" data-background-images="'
             .'{\&quot;desktop_image\&quot;:\&quot;'.$desktop.'\&quot;,\&quot;mobile_image\&quot;:\&quot;'.$mobile.'\&quot;}"'
             .' data-background-type="image" data-element="wrapper"></div>'
-            .'<style type="text/css">.background-image-6750a1b2c3d4e {background-image: url('.$desktop.');}'
+            .'<style type="text/css">.background-image-6750a1b2c3d4e {background-image: url('.$desktop.')'
+            .$desktopImageSet.';}'
             .'@media only screen and (max-width: 768px) {.background-image-6750a1b2c3d4e '
-            .'{background-image: url('.$mobile.');}}</style>'
+            .'{background-image: url('.$mobile.')'.$mobileImageSet.';}}</style>'
             .'</div>';
     }
 
