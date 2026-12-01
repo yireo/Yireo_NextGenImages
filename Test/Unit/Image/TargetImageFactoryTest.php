@@ -21,8 +21,8 @@ class TargetImageFactoryTest extends AbstractTestCase
     {
         $imageFactory = $this->getMagentoMock(ImageFactory::class);
         $imageFactory->method('createFromPath')
-            ->with($this->equalTo('/tmp/pub/example.webp'))
-            ->willReturn(new Image('/tmp/pub/example.webp', '/example.webp'));
+            ->with($this->equalTo('/tmp/pub/example.jpg.webp'))
+            ->willReturn(new Image('/tmp/pub/example.jpg.webp', '/example.jpg.webp'));
 
         $driver = $this->getMagentoMock(DriverInterface::class);
         $driver->method('getParentDirectory')->willReturn('/tmp');
@@ -41,7 +41,7 @@ class TargetImageFactoryTest extends AbstractTestCase
         $jpgImage = new Image('/tmp/pub/example.jpg', '/example.jpg');
         $webpImage = $targetImageFactory->create($jpgImage, 'webp');
         $this->assertInstanceOf(Image::class, $webpImage);
-        $this->assertEquals('/tmp/pub/example.webp', $webpImage->getPath());
+        $this->assertEquals('/tmp/pub/example.jpg.webp', $webpImage->getPath());
     }
 
     public function testQueryIsCarriedOverToTargetImage()
@@ -64,7 +64,7 @@ class TargetImageFactoryTest extends AbstractTestCase
 
         $jpgImage = new Image('/tmp/pub/example.jpg', '/example.jpg', null, 'width=320&height=320');
         $webpImage = $targetImageFactory->create($jpgImage, 'webp');
-        $this->assertSame('/tmp/pub/example.webp', $webpImage->getPath());
+        $this->assertSame('/tmp/pub/example.jpg.webp', $webpImage->getPath());
         $this->assertSame('width=320&height=320', $webpImage->getQuery());
         $this->assertSame('/example.webp?width=320&height=320', $webpImage->getUrl());
     }
@@ -73,7 +73,7 @@ class TargetImageFactoryTest extends AbstractTestCase
      * @dataProvider provideSourceFilenames
      */
     #[DataProvider('provideSourceFilenames')]
-    public function testSourceExtensionIsReplacedCaseInsensitive(string $filename, bool $addHash, string $expected)
+    public function testTargetFilenameMatchesSourceExtensionCaseInsensitive(string $filename, bool $addHash, string $expected)
     {
         $config = $this->getMagentoMock(Config::class);
         $config->method('addHash')->willReturn($addHash);
@@ -102,10 +102,10 @@ class TargetImageFactoryTest extends AbstractTestCase
     public static function provideSourceFilenames(): array
     {
         return [
-            ['photo.jpg', false, 'photo.webp'],
-            ['photo.JPG', false, 'photo.webp'],
-            ['photo.Jpeg', false, 'photo.webp'],
-            ['photo.PNG', false, 'photo.webp'],
+            ['photo.jpg', false, 'photo.jpg.webp'],
+            ['photo.JPG', false, 'photo.JPG.webp'],
+            ['photo.Jpeg', false, 'photo.Jpeg.webp'],
+            ['photo.PNG', false, 'photo.PNG.webp'],
             ['photo.JPG', true, 'photo{hash}.webp'],
             ['photo.gif', false, 'photo.gif.webp'],
         ];
@@ -121,7 +121,7 @@ class TargetImageFactoryTest extends AbstractTestCase
         $directoryList->method('getRoot')->willReturn('/tmp');
 
         $imageFactory = $this->getMagentoMock(ImageFactory::class);
-        $imageFactory->method('createFromPath')->willReturn(new Image('/tmp/pub/example.webp', '/example.webp'));
+        $imageFactory->method('createFromPath')->willReturn(new Image('/tmp/pub/example.jpg.webp', '/example.jpg.webp'));
 
         $driver = $this->getMagentoMock(DriverInterface::class);
         $driver->method('getParentDirectory')->willReturn('/tmp');
@@ -140,7 +140,7 @@ class TargetImageFactoryTest extends AbstractTestCase
         $jpgImage = new Image('/tmp/pub/example.jpg', '/example.jpg');
         $webpImage = $targetImageFactory->create($jpgImage, 'webp');
         $this->assertInstanceOf(Image::class, $webpImage);
-        $this->assertEquals('/tmp/pub/example.webp', $webpImage->getPath());
+        $this->assertEquals('/tmp/pub/example.jpg.webp', $webpImage->getPath());
     }
 
     public function testGetWithCustomCacheTargetDirectory()
@@ -155,7 +155,7 @@ class TargetImageFactoryTest extends AbstractTestCase
         $imageFactory = $this->getMagentoMock(ImageFactory::class);
         $imageFactory->expects($this->once())
             ->method('createFromPath')
-            ->with($this->equalTo('/tmp/pub/media/custom/media/catalog/example.webp'))
+            ->with($this->equalTo('/tmp/pub/media/custom/media/catalog/example.jpg.webp'))
             ->willReturnCallback(fn (string $path) => new Image($path, '/example.webp'));
 
         $driver = $this->getMagentoMock(DriverInterface::class);
@@ -168,7 +168,53 @@ class TargetImageFactoryTest extends AbstractTestCase
         $targetImageFactory = new TargetImageFactory($directoryList, $config, $imageFactory, $filesystem);
 
         $webpImage = $targetImageFactory->create(new Image('/tmp/pub/media/catalog/example.jpg', '/example.jpg'), 'webp');
-        $this->assertSame('/tmp/pub/media/custom/media/catalog/example.webp', $webpImage->getPath());
+        $this->assertSame('/tmp/pub/media/custom/media/catalog/example.jpg.webp', $webpImage->getPath());
+    }
+
+    public function testSourcesWithSameBasenameGetDistinctTargetsWithoutHash()
+    {
+        $config = $this->getMagentoMock(Config::class);
+        $config->method('addHash')->willReturn(false);
+
+        $targetImageFactory = $this->createTargetImageFactory($config);
+
+        $jpgTarget = $targetImageFactory->create(new Image('/tmp/pub/example.jpg', '/example.jpg'), 'webp');
+        $pngTarget = $targetImageFactory->create(new Image('/tmp/pub/example.png', '/example.png'), 'webp');
+
+        $this->assertSame('/tmp/pub/example.jpg.webp', $jpgTarget->getPath());
+        $this->assertSame('/tmp/pub/example.png.webp', $pngTarget->getPath());
+        $this->assertNotSame($jpgTarget->getPath(), $pngTarget->getPath());
+    }
+
+    public function testSourcesWithSameBasenameGetDistinctTargetsWithHash()
+    {
+        $config = $this->getMagentoMock(Config::class);
+        $config->method('addHash')->willReturn(true);
+
+        $targetImageFactory = $this->createTargetImageFactory($config);
+
+        $jpgTarget = $targetImageFactory->create(new Image('/tmp/pub/example.jpg', '/example.jpg'), 'webp');
+        $pngTarget = $targetImageFactory->create(new Image('/tmp/pub/example.png', '/example.png'), 'webp');
+
+        $this->assertSame('/tmp/pub/example-'.hash('crc32', '/tmp/pub/example.jpg').'.webp', $jpgTarget->getPath());
+        $this->assertSame('/tmp/pub/example-'.hash('crc32', '/tmp/pub/example.png').'.webp', $pngTarget->getPath());
+        $this->assertNotSame($jpgTarget->getPath(), $pngTarget->getPath());
+    }
+
+    private function createTargetImageFactory(Config $config): TargetImageFactory
+    {
+        $imageFactory = $this->getMagentoMock(ImageFactory::class);
+        $imageFactory->method('createFromPath')
+            ->willReturnCallback(fn (string $path) => new Image($path, '/'.basename($path)));
+
+        $driver = $this->getMagentoMock(DriverInterface::class);
+        $driver->method('getParentDirectory')->willReturn('/tmp/pub');
+        $writer = $this->getMagentoMock(WriteInterface::class);
+        $writer->method('getDriver')->willReturn($driver);
+        $filesystem = $this->getMagentoMock(Filesystem::class);
+        $filesystem->method('getDirectoryWrite')->willReturn($writer);
+
+        return new TargetImageFactory($this->getMagentoMock(DirectoryList::class), $config, $imageFactory, $filesystem);
     }
 
     /**
@@ -210,7 +256,7 @@ class TargetImageFactoryTest extends AbstractTestCase
             'webp'
         );
 
-        $this->assertSame('/tmp/pub/media/nextgenimages/media/product/example.webp', $webpImage->getPath());
+        $this->assertSame('/tmp/pub/media/nextgenimages/media/product/example.jpg.webp', $webpImage->getPath());
     }
 
     public function testGetWithCacheTargetDirectoryRejectsTraversalOutsideCacheDirectory()
@@ -252,19 +298,19 @@ class TargetImageFactoryTest extends AbstractTestCase
         return [
             'publications folder' => [
                 '/tmp/pub/media/publications',
-                '/tmp/pub/media/nextgenimages/media/publications/example.webp',
+                '/tmp/pub/media/nextgenimages/media/publications/example.jpg.webp',
             ],
             'pub inside folder name' => [
                 '/tmp/pub/media/catalog/pub/x',
-                '/tmp/pub/media/nextgenimages/media/catalog/pub/x/example.webp',
+                '/tmp/pub/media/nextgenimages/media/catalog/pub/x/example.jpg.webp',
             ],
             'root name repeated in path' => [
                 '/tmp/pub/media/tmp/catalog',
-                '/tmp/pub/media/nextgenimages/media/tmp/catalog/example.webp',
+                '/tmp/pub/media/nextgenimages/media/tmp/catalog/example.jpg.webp',
             ],
             'root as prefix of other folder' => [
                 '/tmpfoo/pub/media',
-                '/tmp/pub/media/nextgenimages/tmpfoo/pub/media/example.webp',
+                '/tmp/pub/media/nextgenimages/tmpfoo/pub/media/example.jpg.webp',
             ],
         ];
     }

@@ -70,9 +70,9 @@ class RemoteStorageDisabledTest extends AbstractTestCase
         $convertor = $this->objectManager->create($convertorClass);
         $targetImage = $convertor->convertImage($image);
 
-        $this->assertSame($this->mediaFolder.'/test1.webp', $targetImage->getPath());
-        $this->assertSame('http://localhost/media/'.self::TEST_FOLDER.'/test1.webp', $targetImage->getUrl());
-        $this->assertFileExists($this->mediaFolder.'/test1.webp');
+        $this->assertSame($this->mediaFolder.'/test1.jpg.webp', $targetImage->getPath());
+        $this->assertSame('http://localhost/media/'.self::TEST_FOLDER.'/test1.jpg.webp', $targetImage->getUrl());
+        $this->assertFileExists($this->mediaFolder.'/test1.jpg.webp');
         $this->assertDirectoryDoesNotExist($this->tmpFolder);
         $this->assertSame(1, FakeWebpConvertor::$calls);
     }

@@ -384,13 +384,13 @@ class HtmlReplacerTest extends AbstractTestCase
         $imageCollector = $om->create(ImageCollector::class, ['convertorListing' => $convertorListing]);
         $htmlReplacer = $om->create(HtmlReplacer::class, ['imageCollector' => $imageCollector]);
 
-        $webpUrl = str_replace('.jpg', '.webp', self::XSS_IMAGE_URL);
+        $webpUrl = self::XSS_IMAGE_URL.'.webp';
         try {
             $html = '<div style="background-image: url('.self::XSS_IMAGE_URL.');">'
                 .'<script>var url = "background: url('.self::XSS_IMAGE_URL.')";</script>'
                 .'</div>';
             $resultingHtml = $htmlReplacer->replace($html);
-            $webpExists = file_exists($mediaFolder.'/test1.webp');
+            $webpExists = file_exists($mediaFolder.'/test1.jpg.webp');
         } finally {
             $om->get(File::class)->deleteDirectory($mediaFolder);
         }

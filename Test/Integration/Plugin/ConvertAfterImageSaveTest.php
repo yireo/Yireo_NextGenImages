@@ -54,7 +54,7 @@ class ConvertAfterImageSaveTest extends AbstractTestCase
         $destination = $this->saveImage();
 
         $this->assertSame('original', $this->getPlugin()->afterSave($this->savedImage, 'original', $destination));
-        $this->assertFileExists($this->fixtureMediaFolder.'/saved.webp');
+        $this->assertFileExists($this->fixtureMediaFolder.'/saved.jpg.webp');
         $this->assertSame(1, FakeWebpConvertor::$calls);
     }
 
@@ -67,7 +67,7 @@ class ConvertAfterImageSaveTest extends AbstractTestCase
         $destination = $this->saveImage();
 
         $this->assertSame('original', $this->getPlugin()->afterSave($this->savedImage, 'original', $destination));
-        $this->assertFileDoesNotExist($this->fixtureMediaFolder.'/saved.webp');
+        $this->assertFileDoesNotExist($this->fixtureMediaFolder.'/saved.jpg.webp');
         $this->assertSame(0, FakeWebpConvertor::$calls);
     }
 

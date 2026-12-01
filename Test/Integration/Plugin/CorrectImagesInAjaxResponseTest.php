@@ -56,7 +56,7 @@ class CorrectImagesInAjaxResponseTest extends AbstractTestCase
         ]);
         $result = $plugin->afterGetProductMediaGallery($this->objectManager->get(SwatchesHelper::class), $data);
 
-        $this->assertSame($this->getMediaFixtureUrl(self::FOLDER, 'test1.webp'), $result['large_webp']);
-        $this->assertSame($this->getMediaFixtureUrl(self::FOLDER, 'test2.webp'), $result['gallery'][7]['large_webp']);
+        $this->assertSame($this->getMediaFixtureUrl(self::FOLDER, 'test1.jpg.webp'), $result['large_webp']);
+        $this->assertSame($this->getMediaFixtureUrl(self::FOLDER, 'test2.jpg.webp'), $result['gallery'][7]['large_webp']);
     }
 }

@@ -15,8 +15,8 @@ class RemoteStorageSrcSetTest extends AbstractRemoteStorageTestCase
 {
     private const SOURCE_URL = 'http://localhost/media/'.self::TEST_FOLDER.'/test1.jpg';
     private const SRCSET_SOURCE_URL = 'http://localhost/media/'.self::TEST_FOLDER.'/test2.jpg';
-    private const TARGET_URL = 'http://localhost/media/'.self::TEST_FOLDER.'/test1.webp';
-    private const SRCSET_TARGET_URL = 'http://localhost/media/'.self::TEST_FOLDER.'/test2.webp';
+    private const TARGET_URL = 'http://localhost/media/'.self::TEST_FOLDER.'/test1.jpg.webp';
+    private const SRCSET_TARGET_URL = 'http://localhost/media/'.self::TEST_FOLDER.'/test2.jpg.webp';
 
     private string $source;
     private string $srcSetSource;
@@ -52,7 +52,7 @@ class RemoteStorageSrcSetTest extends AbstractRemoteStorageTestCase
         $this->assertSame(self::TARGET_URL.', '.self::SRCSET_TARGET_URL.' 2x', $targetImage->getSrcSet());
 
         foreach ([$this->source, $this->srcSetSource] as $source) {
-            $target = preg_replace('/\.jpg$/', '.webp', $source);
+            $target = $source.'.webp';
             $this->assertFileExists($this->getRemotePath($target), 'Target should be moved to remote storage');
             $this->assertFileDoesNotExist($this->getTmpPath($target), 'Target should not stay in var/tmp');
         }

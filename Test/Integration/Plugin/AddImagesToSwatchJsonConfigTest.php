@@ -73,10 +73,10 @@ class AddImagesToSwatchJsonConfigTest extends AbstractTestCase
             $json
         ));
 
-        $this->assertSame('http://localhost/media/'.self::TEST_FOLDER.'/test1.webp', $result[93][1]['value']);
+        $this->assertSame('http://localhost/media/'.self::TEST_FOLDER.'/test1.jpg.webp', $result[93][1]['value']);
         $this->assertSame($missingUrl, $result[93][1]['thumb']);
         $this->assertSame('#ff0000', $result[93][2]['value']);
-        $this->assertFileExists($this->mediaFolder.'/test1.webp');
+        $this->assertFileExists($this->mediaFolder.'/test1.jpg.webp');
     }
 
     /**

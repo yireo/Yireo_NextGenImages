@@ -14,7 +14,7 @@ use Yireo\NextGenImages\Util\UrlConvertor;
 class RemoteStorageSimulationTest extends AbstractRemoteStorageTestCase
 {
     private const SOURCE = 'media/'.self::TEST_FOLDER.'/test1.jpg';
-    private const TARGET = 'media/'.self::TEST_FOLDER.'/test1.webp';
+    private const TARGET = 'media/'.self::TEST_FOLDER.'/test1.jpg.webp';
 
     protected function setUp(): void
     {
