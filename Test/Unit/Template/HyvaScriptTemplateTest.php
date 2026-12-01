@@ -46,7 +46,12 @@ class HyvaScriptTemplateTest extends AbstractTestCase
     public static function getTemplates(): array
     {
         return [
-            ['category-additions.phtml', ['originalInitProductItemImage', '{detail: this.$el}']],
+            ['category-additions.phtml', [
+                'originalInitProductItemImage',
+                '{detail: this.$el}',
+                'this.$event && this.$event.detail',
+                '{element: this.$el, image: image}',
+            ]],
             ['configurable-additions.phtml', ['originalInitConfigurableOptions', '{detail: optionConfig}']],
             ['gallery-additions.phtml', ['originalInitGallery', '{detail: galleryInitData}']],
         ];
