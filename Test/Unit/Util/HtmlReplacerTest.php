@@ -281,6 +281,50 @@ class HtmlReplacerTest extends AbstractTestCase
     }
 
     /**
+     * @dataProvider provideAlreadyConvertedImageUrls
+     */
+    #[DataProvider('provideAlreadyConvertedImageUrls')]
+    public function testAlreadyConvertedImageIsSkipped(string $url)
+    {
+        $html = '<div><img src="'.$url.'" alt="a"></div>';
+
+        $this->assertSame($html, $this->getHtmlReplacerWithRealDom()->replace($html));
+        $this->assertSame([], $this->collectedUrls);
+    }
+
+    public static function provideAlreadyConvertedImageUrls(): array
+    {
+        return [
+            'webp target without hash' => ['/media/photo.jpg.webp'],
+            'avif target without hash' => ['/media/photo.png.avif'],
+            'webp target with query' => ['/media/photo.jpeg.webp?width=320'],
+            'folder with jpg in its name' => ['/media/photo.jpg/image.webp'],
+        ];
+    }
+
+    /**
+     * @dataProvider provideConvertibleImageUrls
+     */
+    #[DataProvider('provideConvertibleImageUrls')]
+    public function testConvertibleImageIsReplaced(string $url)
+    {
+        $html = '<img src="'.$url.'" alt="a">';
+
+        $this->assertSame('<picture>'.$html.'</picture>', $this->getHtmlReplacerWithRealDom()->replace($html));
+    }
+
+    public static function provideConvertibleImageUrls(): array
+    {
+        return [
+            'jpg' => ['/media/photo.jpg'],
+            'uppercase png' => ['/media/photo.PNG'],
+            'jpeg with query' => ['/media/photo.jpeg?width=320&amp;height=320'],
+            'jpg with fragment' => ['/media/photo.jpg#main'],
+            'alpine string expression' => ["'/media/photo.jpg'"],
+        ];
+    }
+
+    /**
      * @dataProvider provideSrcSets
      */
     #[DataProvider('provideSrcSets')]
@@ -526,6 +570,7 @@ class HtmlReplacerTest extends AbstractTestCase
             'background color' => ['<div style="background-color: red"></div>'],
             'vendor prefixed property' => ['<div style="-x-background: url(/media/a.jpg)"></div>'],
             'unsafe converted url' => ['<div style="background: url(/media/unsafe.jpg)"></div>'],
+            'already converted url' => ['<div style="background: url(/media/a.jpg.webp)"></div>'],
         ];
     }
 
