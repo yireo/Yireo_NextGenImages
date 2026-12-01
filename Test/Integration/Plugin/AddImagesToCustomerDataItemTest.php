@@ -50,9 +50,9 @@ class AddImagesToCustomerDataItemTest extends AbstractTestCase
         $result = $plugin->afterGetItemData($subject, ['product_image' => ['src' => $src, 'alt' => 'Test']]);
 
         $this->assertSame($src, $result['product_image']['src']);
-        $this->assertSame($this->getMediaFixtureUrl(self::FOLDER, 'test1.webp'), $result['product_image']['src_webp']);
+        $this->assertSame($this->getMediaFixtureUrl(self::FOLDER, 'test1.jpg.webp'), $result['product_image']['src_webp']);
         $this->assertSame('Test', $result['product_image']['alt']);
-        $this->assertFileExists($this->fixtureMediaFolder.'/test1.webp');
+        $this->assertFileExists($this->fixtureMediaFolder.'/test1.jpg.webp');
     }
 
     /**
