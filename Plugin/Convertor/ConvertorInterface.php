@@ -15,6 +15,7 @@ use Magento\Framework\Filesystem\Directory\TargetDirectory;
 use Yireo\NextGenImages\Image\TargetImageFactory;
 use Yireo\NextGenImages\Logger\Debugger;
 use Yireo\NextGenImages\Util\File;
+use Yireo\NextGenImages\Util\RemoteStoragePath;
 use Magento\RemoteStorage\Model\Config as RemoteStorageConfig;
 use Yireo\NextGenImages\Util\TmpFileCopier;
 use Yireo\NextGenImages\Util\UrlConvertor;
@@ -25,6 +26,7 @@ class ConvertorInterface
 {
     private Filesystem\Directory\WriteInterface $tmpDirectoryWrite;
     private Filesystem\Directory\WriteInterface $remoteDirectoryWrite;
+    private TargetDirectory $targetDirectory;
 
     private RemoteStorageConfig $remoteStorageConfig;
 
@@ -61,6 +63,7 @@ class ConvertorInterface
     ) {
         $this->tmpDirectoryWrite = $filesystem->getDirectoryWrite(DirectoryList::TMP);
         $this->remoteDirectoryWrite = $targetDirectory->getDirectoryWrite(DirectoryList::ROOT);
+        $this->targetDirectory = $targetDirectory;
         $this->remoteStorageConfig = $remoteStorageConfig;
         $this->targetImageFactory = $targetImageFactory;
         $this->fileUtil = $fileUtil;
@@ -256,12 +259,30 @@ class ConvertorInterface
     {
         try {
             $tmpRelativePath = $this->tmpDirectoryWrite->getRelativePath($tmpAbsolutePath);
-            return $this->remoteDirectoryWrite->getAbsolutePath($tmpRelativePath);
+            return $this->getRemoteDirectoryWrite($tmpRelativePath)
+                ->getAbsolutePath(RemoteStoragePath::getRelativePath($tmpRelativePath));
         } catch (FileSystemException|ValidatorException $exception) {
             // This throws when the file exists in the local Magento root instead of in var/tmp
             $this->debugger->debug($exception->getMessage(), ['file' => $tmpAbsolutePath]);
             return null;
         }
+    }
+
+    /**
+     * Get the remote storage directory that contains the path
+     *
+     * @param string $relativePath Path relative to the Magento root
+     * @return Filesystem\Directory\WriteInterface
+     * @throws FileSystemException
+     */
+    private function getRemoteDirectoryWrite(string $relativePath): Filesystem\Directory\WriteInterface
+    {
+        $directoryCode = RemoteStoragePath::getDirectoryCode($relativePath);
+        if ($directoryCode === DirectoryList::ROOT) {
+            return $this->remoteDirectoryWrite;
+        }
+
+        return $this->targetDirectory->getDirectoryWrite($directoryCode);
     }
 
     private function moveToRemote(string $localFile, string $remotePath): void

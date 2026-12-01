@@ -444,7 +444,48 @@ class ConvertorInterfaceTest extends AbstractTestCase
         $this->assertSame($resultImage, $result);
     }
 
-    private function createPlugin(array $formats = []): ConvertorInterfacePlugin
+    /**
+     * Magento's remote storage stores the media folder under "media/", so a converted tmp file in "pub/media/..."
+     * needs to be moved to the remote media directory, not to "pub/media/..." in the remote root directory
+     */
+    public function testMovesResultOfPubMediaSourceToRemoteMediaDirectory(): void
+    {
+        $sourceRelative = 'pub/media/catalog/product/a/b/test.jpg';
+        $targetRelative = 'pub/media/catalog/product/a/b/test.webp';
+        $this->remoteStorageConfig->method('isEnabled')->willReturn(true);
+        $this->fileUtil->method('fileExists')->willReturn(true);
+        $this->fileUtil->method('needsConversion')->willReturn(true);
+        $this->tmpFileCopier->expects($this->once())->method('copy')->with($sourceRelative);
+        $this->tmpDriver->method('isExists')->willReturn(true);
+        $this->tmpDriver->expects($this->once())
+            ->method('rename')
+            ->with(
+                self::TMP_ROOT.'/'.$targetRelative,
+                self::REMOTE_ROOT.'/media/catalog/product/a/b/test.webp',
+                $this->remoteDriver
+            );
+
+        $remoteMediaDirectoryWrite = $this->createMock(WriteInterface::class);
+        $remoteMediaDirectoryWrite->method('getAbsolutePath')->willReturnCallback(
+            fn (string $path) => self::REMOTE_ROOT.'/media/'.$path
+        );
+
+        $resultImage = new Image(self::TMP_ROOT.'/'.$targetRelative, '/media/catalog/product/a/b/test.webp');
+        $plugin = $this->createPlugin([], [DirectoryList::MEDIA => $remoteMediaDirectoryWrite]);
+        $result = $plugin->aroundConvertImage(
+            $this->getWebpSubject(),
+            fn () => $resultImage,
+            new Image(self::TMP_ROOT.'/'.$sourceRelative, '/media/catalog/product/a/b/test.jpg')
+        );
+        $this->assertSame($resultImage, $result);
+    }
+
+    /**
+     * @param array $formats
+     * @param array<string,WriteInterface> $remoteDirectoryWrites Additional remote directories by directory code
+     * @return ConvertorInterfacePlugin
+     */
+    private function createPlugin(array $formats = [], array $remoteDirectoryWrites = []): ConvertorInterfacePlugin
     {
         $tmpDirectoryWrite = $this->createMock(WriteInterface::class);
         $tmpDirectoryWrite->method('getDriver')->willReturn($this->tmpDriver);
@@ -462,7 +503,14 @@ class ConvertorInterfaceTest extends AbstractTestCase
         $filesystem->method('getDirectoryWrite')->with(DirectoryList::TMP)->willReturn($tmpDirectoryWrite);
 
         $targetDirectory = $this->createMock(TargetDirectory::class);
-        $targetDirectory->method('getDirectoryWrite')->with(DirectoryList::ROOT)->willReturn($remoteDirectoryWrite);
+        if (empty($remoteDirectoryWrites)) {
+            $targetDirectory->method('getDirectoryWrite')->with(DirectoryList::ROOT)->willReturn($remoteDirectoryWrite);
+        } else {
+            $remoteDirectoryWrites[DirectoryList::ROOT] = $remoteDirectoryWrite;
+            $targetDirectory->method('getDirectoryWrite')->willReturnCallback(
+                fn (string $directoryCode) => $remoteDirectoryWrites[$directoryCode]
+            );
+        }
 
         return new ConvertorInterfacePlugin(
             $this->remoteStorageConfig,

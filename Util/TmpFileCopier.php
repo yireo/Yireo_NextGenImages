@@ -102,15 +102,19 @@ class TmpFileCopier
      */
     private function copyToTmp(string $filePath): string
     {
-        $absolutePath = $this->remoteDirectoryWrite->getAbsolutePath($filePath);
+        $remoteDirectoryWrite = $this->getRemoteDirectoryWrite($filePath);
+        $remotePath = RemoteStoragePath::getRelativePath($filePath);
+        $absolutePath = $remoteDirectoryWrite->getAbsolutePath($remotePath);
 
-        if ($this->remoteDirectoryWrite->isFile($absolutePath)) {
+        if ($remoteDirectoryWrite->isFile($absolutePath)) {
             $tmpPath = $this->tmpDirectoryWrite->getAbsolutePath($filePath);
 
             $parentDir = $this->tmpDirectoryWrite->getDriver()->getParentDirectory($tmpPath);
             $this->tmpDirectoryWrite->create($parentDir);
 
-            $content = $this->remoteDirectoryWrite->getDriver()->fileGetContents($filePath);
+            // Paths outside of the remote root directory are passed to the driver as absolute remote paths
+            $sourcePath = $remotePath === $filePath ? $filePath : $absolutePath;
+            $content = $remoteDirectoryWrite->getDriver()->fileGetContents($sourcePath);
 
             if ($this->tmpDirectoryWrite->getDriver()->filePutContents($tmpPath, $content) >= 0) {
                 $this->tmpFiles[$filePath] = $tmpPath;
@@ -119,5 +123,22 @@ class TmpFileCopier
         }
 
         return $filePath;
+    }
+
+    /**
+     * Get the remote storage directory that contains the path
+     *
+     * @param string $filePath Path relative to the Magento root
+     * @return WriteInterface
+     * @throws FileSystemException
+     */
+    private function getRemoteDirectoryWrite(string $filePath): WriteInterface
+    {
+        $directoryCode = RemoteStoragePath::getDirectoryCode($filePath);
+        if ($directoryCode === DirectoryList::ROOT) {
+            return $this->remoteDirectoryWrite;
+        }
+
+        return $this->targetDirectory->getDirectoryWrite($directoryCode);
     }
 }
