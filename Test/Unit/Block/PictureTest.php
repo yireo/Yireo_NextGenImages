@@ -49,6 +49,14 @@ class PictureTest extends AbstractTestCase
         $image = new Image('/tmp/pub/images/test.jpeg', '/images/test.jpeg');
         $pictureBlock->setOriginalImage($image);
         $this->assertSame('image/jpg', $pictureBlock->getOriginalImageType());
+
+        $image = new Image('/tmp/pub/images/test.jpg', '/images/test.jpg', null, 'width=320&height=320');
+        $pictureBlock->setOriginalImage($image);
+        $this->assertSame('image/jpg', $pictureBlock->getOriginalImageType());
+
+        $image = new Image('/tmp/pub/images/test.png', '/images/test.png', null, 'width=320');
+        $pictureBlock->setOriginalImage($image);
+        $this->assertSame('image/png', $pictureBlock->getOriginalImageType());
     }
 
     public function testOriginalTag()

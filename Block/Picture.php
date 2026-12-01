@@ -304,11 +304,12 @@ class Picture extends Template
      */
     public function getOriginalImageType(): string
     {
-        if (preg_match('/\.(jpg|jpeg)$/i', $this->getOriginalImage()->getUrl())) {
+        $url = (string)preg_replace('/[?#].*$/s', '', $this->getOriginalImage()->getUrl());
+        if (preg_match('/\.(jpg|jpeg)$/i', $url)) {
             return 'image/jpg';
         }
 
-        if (preg_match('/\.(png)$/i', $this->getOriginalImage()->getUrl())) {
+        if (preg_match('/\.(png)$/i', $url)) {
             return 'image/png';
         }
 

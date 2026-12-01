@@ -138,6 +138,92 @@ class ImageFactoryTest extends TestCase
         ];
     }
 
+    public function testCreateFromUrlPreservesQuery()
+    {
+        $urlConvertor = $this->getUrlConvertor();
+        $urlConvertor->expects($this->once())
+            ->method('getFilenameFromUrl')
+            ->with('http://example.com/media/catalog/product/a.jpg')
+            ->willReturn('/tmp/pub/media/catalog/product/a.jpg');
+        $objectManager = $this->getObjectManager();
+        $objectManager->expects($this->once())
+            ->method('create')
+            ->with(Image::class, $this->callback(function (array $arguments) {
+                $this->assertSame('/tmp/pub/media/catalog/product/a.jpg', $arguments['path']);
+                $this->assertSame('http://example.com/media/catalog/product/a.jpg', $arguments['url']);
+                $this->assertSame('width=320&height=320&store=default&image-type=small_image', $arguments['query']);
+                return true;
+            }))
+            ->willReturnCallback(fn (string $class, array $arguments) => new Image(...$arguments));
+
+        $image = (new ImageFactory($objectManager, $urlConvertor))->createFromUrl(
+            'http://example.com/media/catalog/product/a.jpg?width=320&height=320&store=default&image-type=small_image'
+        );
+
+        $this->assertSame(
+            'http://example.com/media/catalog/product/a.jpg?width=320&height=320&store=default&image-type=small_image',
+            $image->getUrl()
+        );
+    }
+
+    /**
+     * @dataProvider provideQueryUrls
+     */
+    #[DataProvider('provideQueryUrls')]
+    public function testQueryIsValidated(string $url, string $expectedQuery, string $expectedSrcSet)
+    {
+        $urlConvertor = $this->getUrlConvertor();
+        $urlConvertor->expects($this->once())
+            ->method('getFilenameFromUrl')
+            ->with('/a.jpg')
+            ->willReturn('/tmp/pub/a.jpg');
+        $objectManager = $this->getObjectManager();
+        $objectManager->expects($this->once())
+            ->method('create')
+            ->with(Image::class, $this->callback(function (array $arguments) use ($expectedQuery, $expectedSrcSet) {
+                $this->assertSame('/a.jpg', $arguments['url']);
+                $this->assertSame($expectedQuery, $arguments['query']);
+                $this->assertSame($expectedSrcSet, $arguments['srcSet']);
+                return true;
+            }))
+            ->willReturn(new Image('/tmp/pub/a.jpg', '/a.jpg'));
+
+        (new ImageFactory($objectManager, $urlConvertor))->createFromUrl([$url]);
+    }
+
+    public static function provideQueryUrls(): array
+    {
+        return [
+            'no query' => ['/a.jpg', '', '/a.jpg'],
+            'empty query' => ['/a.jpg?', '', '/a.jpg'],
+            'resize query' => ['/a.jpg?width=320&height=320', 'width=320&height=320', '/a.jpg?width=320&height=320'],
+            'fragment is dropped' => ['/a.jpg?v=1#foo', 'v=1', '/a.jpg?v=1'],
+            'comma is rejected' => ['/a.jpg?w=1,2', '', '/a.jpg'],
+            'quote is rejected' => ['/a.jpg?w="><svg>', '', '/a.jpg'],
+            'space is rejected' => ['/a.jpg?w=1 2x', '', '/a.jpg'],
+        ];
+    }
+
+    public function testSrcSetPreservesQueryPerEntry()
+    {
+        $urlConvertor = $this->getUrlConvertor();
+        $urlConvertor->method('getFilenameFromUrl')->willReturn('/tmp/pub/a.jpg');
+        $objectManager = $this->getObjectManager();
+        $objectManager->expects($this->once())
+            ->method('create')
+            ->with(Image::class, $this->callback(function (array $arguments) {
+                $this->assertSame('/a.jpg?width=320 1x,/a.jpg?width=640 2x', $arguments['srcSet']);
+                $this->assertSame('width=320', $arguments['query']);
+                return true;
+            }))
+            ->willReturn(new Image('/tmp/pub/a.jpg', '/a.jpg'));
+
+        (new ImageFactory($objectManager, $urlConvertor))->createFromUrl([
+            '1x' => '/a.jpg?width=320',
+            '2x' => '/a.jpg?width=640',
+        ]);
+    }
+
     private function getObjectManager(): MockObject
     {
         return $this->getMockBuilder(ObjectManagerInterface::class)

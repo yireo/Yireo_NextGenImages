@@ -47,7 +47,10 @@ class TargetImageFactory
             $targetPath = $this->assertInsideCacheDirectory($targetPath);
         }
 
-        return $this->imageFactory->createFromPath($targetPath);
+        $targetImage = $this->imageFactory->createFromPath($targetPath);
+        $targetImage->setQuery($image->getQuery());
+
+        return $targetImage;
     }
 
     /**

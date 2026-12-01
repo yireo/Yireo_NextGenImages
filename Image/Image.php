@@ -22,18 +22,26 @@ class Image
     private $srcSet = null;
 
     /**
+     * @var string
+     */
+    private $query = '';
+
+    /**
      * @param string $path
      * @param string $url
      * @param ?string $srcSet
+     * @param string $query
      */
     public function __construct(
         string $path,
         string $url,
-        ?string $srcSet = null
+        ?string $srcSet = null,
+        string $query = ''
     ) {
         $this->path = $path;
         $this->url = $url;
         $this->srcSet = $srcSet;
+        $this->query = $query;
     }
 
     /**
@@ -49,7 +57,27 @@ class Image
      */
     public function getUrl(): string
     {
-        return $this->url;
+        if ($this->query === '') {
+            return $this->url;
+        }
+
+        return $this->url.'?'.$this->query;
+    }
+
+    /**
+     * @return string
+     */
+    public function getQuery(): string
+    {
+        return $this->query;
+    }
+
+    /**
+     * @param string $query
+     */
+    public function setQuery(string $query): void
+    {
+        $this->query = $query;
     }
 
     /**

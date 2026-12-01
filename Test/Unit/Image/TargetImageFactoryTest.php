@@ -44,6 +44,31 @@ class TargetImageFactoryTest extends AbstractTestCase
         $this->assertEquals('/tmp/pub/example.webp', $webpImage->getPath());
     }
 
+    public function testQueryIsCarriedOverToTargetImage()
+    {
+        $imageFactory = $this->getMagentoMock(ImageFactory::class);
+        $imageFactory->method('createFromPath')
+            ->willReturnCallback(fn (string $path) => new Image($path, '/example.webp'));
+
+        $writer = $this->getMagentoMock(WriteInterface::class);
+        $writer->method('getDriver')->willReturn($this->getMagentoMock(DriverInterface::class));
+        $filesystem = $this->getMagentoMock(Filesystem::class);
+        $filesystem->method('getDirectoryWrite')->willReturn($writer);
+
+        $targetImageFactory = new TargetImageFactory(
+            $this->getMagentoMock(DirectoryList::class),
+            $this->getMagentoMock(Config::class),
+            $imageFactory,
+            $filesystem
+        );
+
+        $jpgImage = new Image('/tmp/pub/example.jpg', '/example.jpg', null, 'width=320&height=320');
+        $webpImage = $targetImageFactory->create($jpgImage, 'webp');
+        $this->assertSame('/tmp/pub/example.webp', $webpImage->getPath());
+        $this->assertSame('width=320&height=320', $webpImage->getQuery());
+        $this->assertSame('/example.webp?width=320&height=320', $webpImage->getUrl());
+    }
+
     /**
      * @dataProvider provideSourceFilenames
      */
