@@ -42,7 +42,7 @@ class InlineScriptTest extends TestCase
     public static function getTemplates(): array
     {
         return [
-            ['Yireo_NextGenImages::hyva/category-additions.phtml', 'originalInitProductItemImage'],
+            ['Yireo_NextGenImages::hyva/category-additions.phtml', 'yireo-nextgenimages-product-item-image-update'],
             ['Yireo_NextGenImages::hyva/configurable-additions.phtml', 'originalInitConfigurableOptions'],
             ['Yireo_NextGenImages::hyva/gallery-additions.phtml', 'originalInitGallery'],
         ];

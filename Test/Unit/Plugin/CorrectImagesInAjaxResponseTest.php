@@ -56,15 +56,28 @@ class CorrectImagesInAjaxResponseTest extends AbstractTestCase
         $this->assertSame('/media/g2-medium.webp', $result['gallery'][6]['medium_webp']);
     }
 
-    private function getPlugin(bool $enabled): CorrectImagesInAjaxResponse
+    public function testKeepsOriginalImagesWithoutNextGenImages(): void
+    {
+        $data = [
+            'medium' => '/media/medium.gif',
+            'gallery' => [1 => ['medium' => '/media/g-medium.gif']],
+        ];
+
+        $result = $this->getPlugin(true, false)->afterGetProductMediaGallery($this->getSubject(), $data);
+
+        $this->assertSame($data, $result);
+        $this->assertArrayNotHasKey('medium_webp', $result);
+    }
+
+    private function getPlugin(bool $enabled, bool $convertible = true): CorrectImagesInAjaxResponse
     {
         $config = $this->getMagentoMock(Config::class);
         $config->method('enabled')->willReturn($enabled);
 
         $imageCollector = $this->getMagentoMock(ImageCollector::class);
-        $imageCollector->method('collect')->willReturnCallback(fn (string $url) => [
+        $imageCollector->method('collect')->willReturnCallback(fn (string $url) => $convertible ? [
             new Image('/tmp'.preg_replace('/\.(jpg|png)$/', '.webp', $url), preg_replace('/\.(jpg|png)$/', '.webp', $url)),
-        ]);
+        ] : []);
 
         return new CorrectImagesInAjaxResponse($config, $imageCollector);
     }
