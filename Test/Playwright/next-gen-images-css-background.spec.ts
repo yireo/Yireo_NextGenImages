@@ -54,7 +54,7 @@ for (const theme of themes) {
                 .map(entry => entry.name)
                 .filter(name => name.includes('test-loading-attribute')));
             await expect.poll(getLoadedImages, 'Next-gen images loaded')
-                .toContainEqual(expect.stringMatching(/test-loading-attribute\.(webp|avif)$/));
+                .toContainEqual(expect.stringMatching(/test-loading-attribute\.jpg\.(webp|avif)$/));
             expect(await getLoadedImages(), 'Original image not loaded')
                 .not.toContainEqual(expect.stringMatching(/test-loading-attribute\.jpg$/));
 

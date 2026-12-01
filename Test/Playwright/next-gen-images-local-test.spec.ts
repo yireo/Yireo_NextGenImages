@@ -49,7 +49,7 @@ for (const theme of themes) {
                 const picture = pictures.nth(i);
                 const originalUrl = await picture.locator('img').getAttribute('src');
                 const webpUrl = getFirstSrcSetUrl(await picture.locator('source[type="image/webp"]').getAttribute('srcset'));
-                expect(webpUrl).toBe(originalUrl!.replace(/\.(jpg|jpeg|png)$/, '.webp'));
+                expect(webpUrl).toBe(originalUrl + '.webp');
             }
         });
 
