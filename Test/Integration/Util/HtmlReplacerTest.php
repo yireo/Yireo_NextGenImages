@@ -223,6 +223,30 @@ class HtmlReplacerTest extends AbstractTestCase
                 "<script>var imgElement = '<img src=\"/media/tmp/test1.jpg\" />';</script>",
             ],
             [
+                '<div><img src="/media/tmp/test1.jpg" class="image" "/></div>'
+                .'<script>var o = {"urlTemplate":"?price=<%- from %>-<%- to %>"};</script>',
+                '<div>'
+                .'<picture class="image">'
+                .'<source type="image/jpeg" srcset="/media/tmp/test1.jpg">'
+                .'<source type="image/webp" srcset="/media/tmp/test1.webp">'
+                .'<img src="/media/tmp/test1.jpg" class="image" " loading="lazy" />'
+                .'</picture>'
+                .'</div>'
+                .'<script>var o = {"urlTemplate":"?price=<%- from %>-<%- to %>"};</script>',
+            ],
+            [
+                '<div><img src="/media/tmp/test1.jpg" alt=O\'Reilly></div>'
+                ."<script>var s = '<%- count %>';</script>",
+                '<div>'
+                .'<picture>'
+                .'<source type="image/jpeg" srcset="/media/tmp/test1.jpg">'
+                .'<source type="image/webp" srcset="/media/tmp/test1.webp">'
+                .'<img src="/media/tmp/test1.jpg" alt=O\'Reilly loading="lazy">'
+                .'</picture>'
+                .'</div>'
+                ."<script>var s = '<%- count %>';</script>",
+            ],
+            [
                 '<div>'
                 .'<img :src="/media/tmp/test1.jpg"/>'
                 .'</div>',

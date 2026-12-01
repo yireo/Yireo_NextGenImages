@@ -15,6 +15,9 @@ class HtmlReplacer
 {
     private const MARKER_CODE = 'data-yireo-ngi-marker';
 
+    // Quotes only delimit an attribute value directly after "=", so stray quotes can't make a match overrun
+    private const IMAGE_TAG_BODY_REGEX = '(?>=\s*"[^"]*"|=\s*\'[^\']*\'|[^>])*+';
+
     /**
      * @var UrlConvertor
      */
@@ -109,15 +112,16 @@ class HtmlReplacer
 
         $document = $this->domUtils->htmlToDOMDocument($html);
         $images = $document->getElementsByTagName('img');
+        $imageTags = $this->getMarkedImageTags($html);
 
         $replacements = [];
         foreach ($images as $image) {
-            $imageHtml = $this->getImageHtmlFromImage($image, $html);
-            if (empty($imageHtml)) {
+            $imageHtml = $imageTags[$image->getAttribute(self::MARKER_CODE)] ?? '';
+            if (empty($imageHtml) || !$this->isSafeImageTag($imageHtml)) {
                 continue;
             }
 
-            $pictureHtml = $this->getPictureHtmlFromImage($image, $html);
+            $pictureHtml = $this->getPictureHtmlFromImage($image, $imageHtml);
             if (!empty($pictureHtml)) {
                 $replacements[$imageHtml] = $pictureHtml;
             }
@@ -131,39 +135,43 @@ class HtmlReplacer
     }
 
     /**
-     * @param DOMElement $image
      * @param string $html
-     * @return string
+     * @return string[]
      */
-    private function getImageHtmlFromImage(DOMElement $image, string $html): string
+    private function getMarkedImageTags(string $html): array
     {
-        $imageMarker = $image->getAttribute(self::MARKER_CODE);
-        if (empty($imageMarker)) {
-            return '';
+        $regex = '/<img '.self::MARKER_CODE.'="('.preg_quote($this->markerPrefix, '/').'-\d+)"'
+            .self::IMAGE_TAG_BODY_REGEX.'>/i';
+        if (!preg_match_all($regex, $html, $matches)) {
+            return [];
         }
 
-        // Quoted attribute values may contain a ">", like in Alpine.js attributes `@click="() => foo()"`
-        $regex = '/<img '.self::MARKER_CODE.'="'.preg_quote($imageMarker, '/')
-            .'"((?:[^>"\']|"[^"]*"|\'[^\']*\')*)>/i';
-        if (!preg_match($regex, $html, $imageHtmlMatch)) {
-            return '';
+        $imageTags = [];
+        foreach ($matches[1] as $index => $imageMarker) {
+            $imageTags[$imageMarker] = $matches[0][$index];
         }
 
-        return $imageHtmlMatch[0];
+        return $imageTags;
+    }
+
+    /**
+     * @param string $imageHtml
+     * @return bool
+     */
+    private function isSafeImageTag(string $imageHtml): bool
+    {
+        $unquotedHtml = preg_replace('/=\s*(?:"[^"]*"|\'[^\']*\')/', '=', substr($imageHtml, 1));
+
+        return $unquotedHtml !== null && strpos($unquotedHtml, '<') === false;
     }
 
     /**
      * @param DOMElement $image
-     * @param string $html
+     * @param string $imageHtml
      * @return string
      */
-    private function getPictureHtmlFromImage(DOMElement $image, string $html): string
+    private function getPictureHtmlFromImage(DOMElement $image, string $imageHtml): string
     {
-        $imageMarker = $image->getAttribute(self::MARKER_CODE);
-        if (empty($imageMarker)) {
-            return '';
-        }
-
         if (!$this->isAllowedByParentNode($image)) {
             return '';
         }
@@ -184,7 +192,6 @@ class HtmlReplacer
             return '';
         }
 
-        $imageHtml = $this->getImageHtmlFromImage($image, $html);
         $pictureBlock = $this->pictureFactory->create(
             $originalImage,
             $images,
@@ -251,7 +258,7 @@ class HtmlReplacer
         $i = 0;
 
         return preg_replace_callback(
-            "/<img(?=[\s\/>])((?:[^>\"']|\"[^\"]*\"|'[^']*')+)>/mi",
+            '/<img(?=[\s\/>])'.self::IMAGE_TAG_BODY_REGEX.'>/i',
             function ($matches) use (&$i) {
                 $i++;
                 $marker = ' '.self::MARKER_CODE.'="'.$this->markerPrefix.'-'.$i.'"';

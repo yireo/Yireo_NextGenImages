@@ -208,6 +208,72 @@ class HtmlReplacerTest extends AbstractTestCase
         $this->assertLessThan(5, $duration, 'Replacing many images in a large HTML document is too slow');
     }
 
+    /**
+     * @dataProvider provideMalformedImageTags
+     */
+    #[DataProvider('provideMalformedImageTags')]
+    public function testMalformedImageTagDoesNotSwallowFollowingHtml(string $imageTag, string $expectedHtml)
+    {
+        $script = '<script>var o = {"urlTemplate":"?price=<%- from %>-<%- to %>",\'a\':\'<%- count %>\'};</script>';
+        $html = '<div class="category-image">'.$imageTag.'</div><div class="category-description">x</div>'.$script;
+
+        $this->assertSame(
+            '<div class="category-image">'.$expectedHtml.'</div><div class="category-description">x</div>'.$script,
+            $this->getHtmlReplacerWithRealDom()->replace($html)
+        );
+    }
+
+    public static function provideMalformedImageTags(): array
+    {
+        return [
+            'issue 86 stray double quote' => [
+                '<img src="/media/a.png" alt="Variety&#x20;Boxes" class="image" "/>',
+                '<picture><img src="/media/a.png" alt="Variety&#x20;Boxes" class="image" "/></picture>',
+            ],
+            'stray single quote' => [
+                '<img src=\'/media/a.png\' class=\'image\' \'/>',
+                '<picture><img src=\'/media/a.png\' class=\'image\' \'/></picture>',
+            ],
+            'unquoted value with apostrophe' => [
+                '<img src=/media/a.png alt=O\'Reilly>',
+                '<picture><img src=/media/a.png alt=O\'Reilly></picture>',
+            ],
+            'spaces around equals sign' => [
+                '<img src = "/media/a.png" alt = \'a > b\' />',
+                '<picture><img src = "/media/a.png" alt = \'a > b\' /></picture>',
+            ],
+            'quoted less-than and greater-than characters' => [
+                '<img src="/media/a.png" :class="{ \'a\': b < c }" @click="() => d > e">',
+                '<picture><img src="/media/a.png" :class="{ \'a\': b < c }" @click="() => d > e"></picture>',
+            ],
+            'unclosed image tag is left alone' => [
+                '<img src="/media/a.png" <b>bold</b>',
+                '<img src="/media/a.png" <b>bold</b>',
+            ],
+        ];
+    }
+
+    /**
+     * @dataProvider provideSafeImageTags
+     */
+    #[DataProvider('provideSafeImageTags')]
+    public function testIsSafeImageTag(string $imageTag, bool $expected)
+    {
+        $method = new \ReflectionMethod(HtmlReplacer::class, 'isSafeImageTag');
+
+        $this->assertSame($expected, $method->invoke($this->getHtmlReplacerWithRealDom(), $imageTag));
+    }
+
+    public static function provideSafeImageTags(): array
+    {
+        return [
+            'plain tag' => ['<img src="/a.jpg">', true],
+            'quoted less-than' => ['<img src="/a.jpg" alt="<3" x-show=\'a < b\'>', true],
+            'markup outside quotes' => ['<img src="/a.jpg" "/></div><script>a = "<%- from %>', false],
+            'nested tag' => ['<img src="/a.jpg" <b>', false],
+        ];
+    }
+
     public function testSrcSetWithInjectedDescriptorIsSkipped()
     {
         $html = '<div><img srcset="/media/a.jpg 1x&quot;&gt;&lt;svg onload=alert(1)&gt;" alt="a"></div>';
