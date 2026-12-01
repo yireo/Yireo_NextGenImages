@@ -107,6 +107,10 @@ class TargetImageFactoryTest extends AbstractTestCase
             ['photo.Jpeg', false, 'photo.Jpeg.webp'],
             ['photo.PNG', false, 'photo.PNG.webp'],
             ['photo.JPG', true, 'photo{hash}.webp'],
+            ['photo.jpeg', true, 'photo{hash}.webp'],
+            ['photo.png', true, 'photo{hash}.webp'],
+            ['photo.jpg.png', false, 'photo.jpg.png.webp'],
+            ['photo.jpg.png', true, 'photo.jpg{hash}.webp'],
             ['photo.gif', false, 'photo.gif.webp'],
         ];
     }
@@ -184,6 +188,20 @@ class TargetImageFactoryTest extends AbstractTestCase
         $this->assertSame('/tmp/pub/example.jpg.webp', $jpgTarget->getPath());
         $this->assertSame('/tmp/pub/example.png.webp', $pngTarget->getPath());
         $this->assertNotSame($jpgTarget->getPath(), $pngTarget->getPath());
+    }
+
+    public function testJpgAndJpegSourcesGetDistinctTargetsWithoutHash()
+    {
+        $config = $this->getMagentoMock(Config::class);
+        $config->method('addHash')->willReturn(false);
+
+        $targetImageFactory = $this->createTargetImageFactory($config);
+
+        $jpgTarget = $targetImageFactory->create(new Image('/tmp/pub/example.jpg', '/example.jpg'), 'avif');
+        $jpegTarget = $targetImageFactory->create(new Image('/tmp/pub/example.jpeg', '/example.jpeg'), 'avif');
+
+        $this->assertSame('/tmp/pub/example.jpg.avif', $jpgTarget->getPath());
+        $this->assertSame('/tmp/pub/example.jpeg.avif', $jpegTarget->getPath());
     }
 
     public function testSourcesWithSameBasenameGetDistinctTargetsWithHash()
