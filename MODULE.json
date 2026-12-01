@@ -3,6 +3,7 @@
     "sequence": [
         "Magento_Backend",
         "Magento_Catalog",
+        "Magento_Checkout",
         "Magento_Config",
         "Magento_ConfigurableProduct",
         "Magento_PageCache",
