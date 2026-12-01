@@ -105,9 +105,19 @@ class ReplaceBlockHtmlTest extends AbstractTestCase
         $htmlReplacer = $this->getHtmlReplacer(1);
         $observer = $this->getObserver($htmlReplacer, 'true', new BlockRenderStack(), true);
 
-        $transport = new DataObject(['html' => '<div>foo</div>']);
+        $transport = new DataObject(['html' => '<div style="background: url(/x.jpg)">foo</div>']);
         $observer->execute($this->getEventObserver($this->getMagentoMock(Template::class), $transport));
         $this->assertSame('replaced', $transport->getData('html'));
+    }
+
+    public function testSkipWithoutImagesAndWithoutUrlWhenCssBackgroundsEnabled(): void
+    {
+        $htmlReplacer = $this->getHtmlReplacer(0);
+        $observer = $this->getObserver($htmlReplacer, 'true', new BlockRenderStack(), true);
+
+        $transport = new DataObject(['html' => '<div>foo</div>']);
+        $observer->execute($this->getEventObserver($this->getMagentoMock(Template::class), $transport));
+        $this->assertSame('<div>foo</div>', $transport->getData('html'));
     }
 
     public function testUppercaseImgTagIsNotSkipped(): void

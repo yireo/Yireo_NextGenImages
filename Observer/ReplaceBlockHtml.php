@@ -115,6 +115,10 @@ class ReplaceBlockHtml implements ObserverInterface
             return true;
         }
 
+        if (stripos($html, 'url(') === false) {
+            return false;
+        }
+
         return $this->config->convertCssBackgrounds();
     }
 
