@@ -187,6 +187,34 @@ class UrlConvertorTest extends TestCase
     }
 
     /**
+     * @dataProvider provideFilenamesInSymlinkedMediaFolder
+     */
+    #[DataProvider('provideFilenamesInSymlinkedMediaFolder')]
+    public function testGetUrlFromFilenameWithSymlinkedMediaFolder(string $filename)
+    {
+        $fileDriverMock = $this->createMock(File::class);
+        $fileDriverMock->method('getRealPath')->willReturnCallback(
+            fn (string $path) => $path === '/var/www/html/pub/media' ? '/data/shared/pub/media' : $path
+        );
+
+        $urlConvertor = new UrlConvertor(
+            $this->getStoreManagerMock('http://localhost/en/'),
+            $this->getDirectoryListMock(),
+            $fileDriverMock
+        );
+
+        $this->assertSame('http://cdn/catalog/sample.webp', $urlConvertor->getUrlFromFilename($filename));
+    }
+
+    public static function provideFilenamesInSymlinkedMediaFolder(): array
+    {
+        return [
+            'unresolved path' => ['/var/www/html/pub/media/catalog/sample.webp'],
+            'resolved path' => ['/data/shared/pub/media/catalog/sample.webp'],
+        ];
+    }
+
+    /**
      * @param string $baseUrl
      * @return UrlInterface
      */
@@ -203,14 +231,14 @@ class UrlConvertorTest extends TestCase
     /**
      * @return StoreManagerInterface
      */
-    private function getStoreManagerMock(): StoreManagerInterface
+    private function getStoreManagerMock(string $webUrl = 'http://localhost/'): StoreManagerInterface
     {
         $storeMock = $this->getMockBuilder(Store::class)
             ->disableOriginalConstructor()
             ->getMock();
         $storeMock->method('getBaseUrl')
             ->willReturnMap([
-                [UrlInterface::URL_TYPE_WEB, null, 'http://localhost/'],
+                [UrlInterface::URL_TYPE_WEB, null, $webUrl],
                 [UrlInterface::URL_TYPE_MEDIA, null, 'http://cdn/'],
                 [UrlInterface::URL_TYPE_STATIC, null, 'http://static/']
             ]);
