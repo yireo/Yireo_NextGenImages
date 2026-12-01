@@ -39,7 +39,7 @@ A module `Foo_Bar` could add a `etc/di.xml` file to add a new convertor (a class
 Yes, just add `fetchpriority="high"` to the image HTML of your choice.
 
 ### Are PageBuilder background images (including mobile images) converted?
-Yes, as long as the setting **Convert CSS backgrounds** (`yireo_nextgenimages/settings/convert_css_backgrounds`) is enabled. This setting is disabled by default. PageBuilder renders the desktop and mobile background images of rows, banners and sliders as `background-image: url(...)` in a `<style>` block, and both URLs are replaced with their converted versions. No `<picture>` fallback exists for CSS backgrounds, so only enable this setting when all browsers that you support can display the converted format.
+Yes, as long as the setting **Convert CSS backgrounds** (`yireo_nextgenimages/settings/convert_css_backgrounds`) is enabled. This setting is disabled by default. PageBuilder renders the desktop and mobile background images of rows, banners and sliders as `background-image: url(...)` in a `<style>` block, using a generated class `.background-image-<id>`. Both rules get an additional `image-set()` declaration (see below), so browsers keep using the original image when they don't support the converted format.
 
 ### Can I call upon the convertor directly?
 Yes, you can. You can inject the class `Yireo\NextGenImages\Image\ImageCollector` as a block argument via the XML layout (or alternatively use the LokiComponents `$viewModelFactory` or the Hyva `$viewModels` to instantiate it) and then call upon it as follows:
@@ -55,7 +55,7 @@ Partially. When the experimental setting **Convert CSS backgrounds** is enabled,
 <div style="background-image: url(/media/foo.jpg); background-image: image-set(url('/media/foo.jpg.webp') type('image/webp'), url('/media/foo.jpg') type('image/jpeg'));"></div>
 ```
 
-Browsers without `image-set()` support ignore the second declaration and keep using the original image. CSS files, `<style>` elements, scripts, Alpine `:style` bindings and multiple backgrounds are not converted.
+Browsers without `image-set()` support ignore the second declaration and keep using the original image. CSS files, `<style>` elements (except the PageBuilder background rules), scripts, Alpine `:style` bindings and multiple backgrounds are not converted.
 
 ### How are the next-gen images named?
 With the setting **Add image hash** disabled (default), the next-gen image keeps the full source filename and adds the new extension: `foo.jpg` becomes `foo.jpg.webp` and `foo.png` becomes `foo.png.webp`. With the setting enabled, the source extension is replaced by a hash of the source path: `foo-<crc32>.webp`.
