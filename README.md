@@ -45,6 +45,15 @@ Yes, you can. You can inject the class `Yireo\NextGenImages\Image\ImageCollector
 $images = $this->imageCollector->collect($imageUrl);
 ```
 
+### Are CSS background images supported?
+Partially. When the experimental setting **Convert CSS backgrounds** is enabled, a `background` or `background-image` declaration in an inline `style` attribute with a single local JPG or PNG image gets an additional `image-set()` declaration:
+
+```html
+<div style="background-image: url(/media/foo.jpg); background-image: image-set(url('/media/foo.webp') type('image/webp'), url('/media/foo.jpg') type('image/jpeg'));"></div>
+```
+
+Browsers without `image-set()` support ignore the second declaration and keep using the original image. CSS files, `<style>` elements, scripts, Alpine `:style` bindings and multiple backgrounds are not converted.
+
 # Roadmap
 - Move CLI into separate module
 - Move frontend into separate module
