@@ -178,6 +178,14 @@ class HtmlReplacerTest extends AbstractTestCase
                 "<img src=\"/a.jpg\"><script>var a = '<img src=\"/a.jpg\">';</script>",
                 "<picture><img src=\"/a.jpg\"></picture><script>var a = '<img src=\"/a.jpg\">';</script>",
             ],
+            'image html with closing tag inside script is left alone' => [
+                "<script>var a = '<div></div><img src=\"/a.jpg\">';</script><img src=\"/b.jpg\">",
+                "<script>var a = '<div></div><img src=\"/a.jpg\">';</script><picture><img src=\"/b.jpg\"></picture>",
+            ],
+            'image html inside textarea is left alone' => [
+                '<textarea><img src="/a.jpg"></textarea><img src="/b.jpg">',
+                '<textarea><img src="/a.jpg"></textarea><picture><img src="/b.jpg"></picture>',
+            ],
         ];
     }
 

@@ -223,6 +223,10 @@ class HtmlReplacerTest extends AbstractTestCase
                 "<script>var imgElement = '<img src=\"/media/tmp/test1.jpg\" />';</script>",
             ],
             [
+                '<textarea><img src="/media/tmp/test1.jpg" /></textarea>',
+                '<textarea><img src="/media/tmp/test1.jpg" /></textarea>',
+            ],
+            [
                 '<div><img src="/media/tmp/test1.jpg" class="image" "/></div>'
                 .'<script>var o = {"urlTemplate":"?price=<%- from %>-<%- to %>"};</script>',
                 '<div>'

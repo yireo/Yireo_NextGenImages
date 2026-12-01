@@ -305,7 +305,7 @@ class HtmlReplacer
             return false;
         }
 
-        return !in_array($parentNode->tagName, ['picture', 'source']);
+        return !in_array($parentNode->tagName, ['picture', 'source', 'textarea']);
     }
 
     /**
