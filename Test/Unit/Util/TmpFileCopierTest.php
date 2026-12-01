@@ -189,7 +189,130 @@ class TmpFileCopierTest extends AbstractTestCase
         $this->createCopier(false)->__wakeup();
     }
 
-    private function createCopier(bool $remoteStorageEnabled): TmpFileCopier
+    /**
+     * Magento's remote storage stores the media folder under "media/", so "pub/media/..." needs to be copied from
+     * the remote media directory, while the tmp copy keeps its root relative path
+     */
+    public function testCopiesPubMediaFileFromRemoteMediaDirectory(): void
+    {
+        $filePath = 'pub/media/catalog/product/a/b/test.jpg';
+        $remoteMediaPath = self::REMOTE_ROOT.'/media/catalog/product/a/b/test.jpg';
+
+        $this->remoteDirectoryWrite->expects($this->never())->method('isFile');
+        $this->remoteDriver->expects($this->once())
+            ->method('fileGetContents')
+            ->with($remoteMediaPath)
+            ->willReturn('image-content');
+        $remoteMediaDirectoryWrite = $this->createRemoteDirectoryWrite(self::REMOTE_ROOT.'/media');
+        $remoteMediaDirectoryWrite->method('isFile')->with($remoteMediaPath)->willReturn(true);
+
+        $this->tmpDriver->expects($this->once())
+            ->method('filePutContents')
+            ->with(self::TMP_ROOT.'/'.$filePath, 'image-content')
+            ->willReturn(13);
+
+        $copier = $this->createCopier(true, [DirectoryList::MEDIA => $remoteMediaDirectoryWrite]);
+        $this->assertSame(self::TMP_ROOT.'/'.$filePath, $copier->copy($filePath));
+    }
+
+    public function testCopiesPubStaticFileFromRemoteStaticDirectory(): void
+    {
+        $filePath = 'pub/static/frontend/Magento/luma/en_US/test.png';
+        $remoteStaticPath = self::REMOTE_ROOT.'/static/frontend/Magento/luma/en_US/test.png';
+
+        $this->remoteDriver->expects($this->once())
+            ->method('fileGetContents')
+            ->with($remoteStaticPath)
+            ->willReturn('image-content');
+        $remoteStaticDirectoryWrite = $this->createRemoteDirectoryWrite(self::REMOTE_ROOT.'/static');
+        $remoteStaticDirectoryWrite->method('isFile')->with($remoteStaticPath)->willReturn(true);
+        $this->tmpDriver->method('filePutContents')->willReturn(13);
+
+        $copier = $this->createCopier(true, [DirectoryList::STATIC_VIEW => $remoteStaticDirectoryWrite]);
+        $this->assertSame(self::TMP_ROOT.'/'.$filePath, $copier->copy($filePath));
+    }
+
+    public function testReturnsOriginalPathWhenPubMediaPathIsInvalid(): void
+    {
+        $remoteMediaDirectoryWrite = $this->createMock(WriteInterface::class);
+        $remoteMediaDirectoryWrite->method('getAbsolutePath')
+            ->with('../../app/etc/env.php')
+            ->willThrowException(new ValidatorException(__('Path is outside of the directory')));
+        $this->remoteDriver->expects($this->never())->method('fileGetContents');
+        $this->tmpDriver->expects($this->never())->method('filePutContents');
+        $this->logger->expects($this->once())->method('error');
+
+        $copier = $this->createCopier(true, [DirectoryList::MEDIA => $remoteMediaDirectoryWrite]);
+        $this->assertSame(
+            'pub/media/../../app/etc/env.php',
+            $copier->copy('pub/media/../../app/etc/env.php')
+        );
+    }
+
+    public function testReturnsOriginalPathWhenPubStaticPathIsInvalid(): void
+    {
+        $remoteStaticDirectoryWrite = $this->createMock(WriteInterface::class);
+        $remoteStaticDirectoryWrite->method('getAbsolutePath')
+            ->with('../../app/etc/env.php')
+            ->willThrowException(new ValidatorException(__('Path is outside of the directory')));
+        $this->remoteDirectoryWrite->expects($this->never())->method('getAbsolutePath');
+        $this->remoteDriver->expects($this->never())->method('fileGetContents');
+        $this->tmpDriver->expects($this->never())->method('filePutContents');
+        $this->logger->expects($this->once())->method('error');
+
+        $copier = $this->createCopier(true, [DirectoryList::STATIC_VIEW => $remoteStaticDirectoryWrite]);
+        $this->assertSame(
+            'pub/static/../../app/etc/env.php',
+            $copier->copy('pub/static/../../app/etc/env.php')
+        );
+    }
+
+    public function testReturnsOriginalPathWhenPubMediaFileIsMissingOnRemoteStorage(): void
+    {
+        $filePath = 'pub/media/catalog/product/a/b/missing.jpg';
+        $remoteMediaDirectoryWrite = $this->createRemoteDirectoryWrite(self::REMOTE_ROOT.'/media');
+        $remoteMediaDirectoryWrite->method('isFile')->willReturn(false);
+        $this->remoteDriver->expects($this->never())->method('fileGetContents');
+        $this->tmpDriver->expects($this->never())->method('filePutContents');
+
+        $copier = $this->createCopier(true, [DirectoryList::MEDIA => $remoteMediaDirectoryWrite]);
+        $this->assertSame($filePath, $copier->copy($filePath));
+    }
+
+    public function testCopiesPubMediaFileOnlyOnce(): void
+    {
+        $filePath = 'pub/media/catalog/product/a/b/test.jpg';
+        $remoteMediaDirectoryWrite = $this->createRemoteDirectoryWrite(self::REMOTE_ROOT.'/media');
+        $remoteMediaDirectoryWrite->method('isFile')->willReturn(true);
+        $this->remoteDriver->expects($this->once())->method('fileGetContents')->willReturn('image-content');
+        $this->tmpDriver->expects($this->once())->method('filePutContents')->willReturn(13);
+
+        $copier = $this->createCopier(true, [DirectoryList::MEDIA => $remoteMediaDirectoryWrite]);
+        $this->assertSame(self::TMP_ROOT.'/'.$filePath, $copier->copy($filePath));
+        $this->assertSame(self::TMP_ROOT.'/'.$filePath, $copier->copy($filePath));
+    }
+
+    /**
+     * @param string $root
+     * @return WriteInterface&MockObject
+     */
+    private function createRemoteDirectoryWrite(string $root): WriteInterface
+    {
+        $remoteDirectoryWrite = $this->createMock(WriteInterface::class);
+        $remoteDirectoryWrite->method('getDriver')->willReturn($this->remoteDriver);
+        $remoteDirectoryWrite->method('getAbsolutePath')->willReturnCallback(
+            fn (string $path) => $root.'/'.$path
+        );
+
+        return $remoteDirectoryWrite;
+    }
+
+    /**
+     * @param bool $remoteStorageEnabled
+     * @param array<string,WriteInterface> $remoteDirectoryWrites Additional remote directories by directory code
+     * @return TmpFileCopier
+     */
+    private function createCopier(bool $remoteStorageEnabled, array $remoteDirectoryWrites = []): TmpFileCopier
     {
         $remoteStorageConfig = $this->createMock(RemoteStorageConfig::class);
         $remoteStorageConfig->method('isEnabled')->willReturn($remoteStorageEnabled);
@@ -198,7 +321,16 @@ class TmpFileCopierTest extends AbstractTestCase
         $filesystem->method('getDirectoryWrite')->with(DirectoryList::TMP)->willReturn($this->tmpDirectoryWrite);
 
         $targetDirectory = $this->createMock(TargetDirectory::class);
-        $targetDirectory->method('getDirectoryWrite')->with(DirectoryList::ROOT)->willReturn($this->remoteDirectoryWrite);
+        if (empty($remoteDirectoryWrites)) {
+            $targetDirectory->method('getDirectoryWrite')
+                ->with(DirectoryList::ROOT)
+                ->willReturn($this->remoteDirectoryWrite);
+        } else {
+            $remoteDirectoryWrites[DirectoryList::ROOT] = $this->remoteDirectoryWrite;
+            $targetDirectory->method('getDirectoryWrite')->willReturnCallback(
+                fn (string $directoryCode) => $remoteDirectoryWrites[$directoryCode]
+            );
+        }
 
         return new TmpFileCopier($filesystem, $targetDirectory, $remoteStorageConfig, $this->logger);
     }

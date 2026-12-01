@@ -53,14 +53,20 @@ class RemoteStorageSrcSetTest extends AbstractRemoteStorageTestCase
 
         foreach ([$this->source, $this->srcSetSource] as $source) {
             $target = $source.'.webp';
-            $this->assertFileExists($this->getRemotePath($target), 'Target should be moved to remote storage');
+            $this->assertFileExists(
+                $this->getRemotePath($this->getRemoteKey($target)),
+                'Target should be moved to remote storage'
+            );
             $this->assertFileDoesNotExist($this->getTmpPath($target), 'Target should not stay in var/tmp');
         }
 
         $this->tmpFileCopier->__destruct();
         foreach ([$this->source, $this->srcSetSource] as $source) {
             $this->assertFileDoesNotExist($this->getTmpPath($source), 'Source should not stay in var/tmp');
-            $this->assertFileExists($this->getRemotePath($source), 'Remote source should never be removed');
+            $this->assertFileExists(
+                $this->getRemotePath($this->getRemoteKey($source)),
+                'Remote source should never be removed'
+            );
         }
     }
 
@@ -76,14 +82,15 @@ class RemoteStorageSrcSetTest extends AbstractRemoteStorageTestCase
     }
 
     /**
-     * The integration framework sandboxes pub/media, so the path of a media URL is resolved via the UrlConvertor
+     * The integration framework sandboxes pub/media, so the path of a media URL is resolved via the UrlConvertor.
+     * The image is stored under its remote key, like "media/..." instead of "pub/media/..."
      */
     private function addRemoteImageForUrl(string $url, string $filename): string
     {
         $tmpPath = $this->objectManager->get(UrlConvertor::class)->getFilenameFromUrl($url);
         $relativePath = substr($tmpPath, strlen($this->tmpRoot) + 1);
 
-        $remotePath = $this->getRemotePath($relativePath);
+        $remotePath = $this->getRemotePath($this->getRemoteKey($relativePath));
         if (!is_dir(dirname($remotePath))) {
             mkdir(dirname($remotePath), 0777, true);
         }
