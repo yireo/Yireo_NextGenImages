@@ -49,10 +49,15 @@ $images = $this->imageCollector->collect($imageUrl);
 Partially. When the experimental setting **Convert CSS backgrounds** is enabled, a `background` or `background-image` declaration in an inline `style` attribute with a single local JPG or PNG image gets an additional `image-set()` declaration:
 
 ```html
-<div style="background-image: url(/media/foo.jpg); background-image: image-set(url('/media/foo.webp') type('image/webp'), url('/media/foo.jpg') type('image/jpeg'));"></div>
+<div style="background-image: url(/media/foo.jpg); background-image: image-set(url('/media/foo.jpg.webp') type('image/webp'), url('/media/foo.jpg') type('image/jpeg'));"></div>
 ```
 
 Browsers without `image-set()` support ignore the second declaration and keep using the original image. CSS files, `<style>` elements, scripts, Alpine `:style` bindings and multiple backgrounds are not converted.
+
+### How are the next-gen images named?
+With the setting **Add image hash** disabled (default), the next-gen image keeps the full source filename and adds the new extension: `foo.jpg` becomes `foo.jpg.webp` and `foo.png` becomes `foo.png.webp`. With the setting enabled, the source extension is replaced by a hash of the source path: `foo-<crc32>.webp`.
+
+Up to version 0.5.18, a hashless target name dropped the source extension (`foo.webp`), so `foo.jpg` and `foo.png` in the same folder overwrote each other's next-gen image. After upgrading, images are converted once more under the new name. The old `foo.webp` files are no longer used and can be removed. If you have webserver rules that map `foo.jpg` to `foo.webp` yourself, update them to `foo.jpg.webp`.
 
 # Roadmap
 - Move CLI into separate module
