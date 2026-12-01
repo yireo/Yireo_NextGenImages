@@ -1,5 +1,5 @@
 import {Page} from '@playwright/test';
-import {test, expect, configureNextGenImages, getRawHtmlOfHandles, hasConvertor, isThemeAvailable, themes} from './lib/next-gen-images';
+import {test, expect, configureNextGenImages, expectValidSourceAttributes, getRawHtmlOfHandles, hasConvertor, isThemeAvailable, themes} from './lib/next-gen-images';
 
 /**
  * The browser DOM silently drops duplicate attributes, so the raw HTML is checked instead.
@@ -14,6 +14,7 @@ const expectedWithLazyLoading: Record<string, string[]> = {
     'eager': ['eager'],
     'fetchpriority': [],
     'fetchpriority-lazy': ['lazy'],
+    'all-attributes': ['eager'],
 };
 
 const expectedWithoutLazyLoading: Record<string, string[]> = {
@@ -35,6 +36,7 @@ async function getPictureImageTags(page: Page): Promise<Record<string, string>> 
     const html = await getRawHtmlOfHandles(page, [handle]);
     const container = html.match(/<div id="yireo-nextgenimages-test-loading-attribute">([\s\S]*?)<\/div>/);
     expect(container, 'Test container').toBeTruthy();
+    expectValidSourceAttributes(container![1]);
 
     const pictures = [...container![1].matchAll(/<picture[^>]*>([\s\S]*?)<\/picture>/g)];
     expect(pictures.length, 'Number of pictures').toBe(Object.keys(expectedWithLazyLoading).length);
@@ -45,6 +47,16 @@ async function getPictureImageTags(page: Page): Promise<Record<string, string>> 
         const imageTag = picture[1].match(/<img [^>]+>/)![0];
         const alt = imageTag.match(/alt="([^"]+)"/)![1];
         imageTags[alt] = imageTag;
+
+        if (alt === 'all-attributes') {
+            for (const source of picture[1].matchAll(/<source [^>]+>/g)) {
+                expect(source[0], 'sizes attribute of source').toContain('sizes="100vw"');
+            }
+
+            for (const attribute of ['decoding="async"', 'fetchpriority="high"', 'class="all-attributes"', 'sizes="100vw"']) {
+                expect(imageTag, `Attribute ${attribute} of image`).toContain(attribute);
+            }
+        }
     }
 
     return imageTags;

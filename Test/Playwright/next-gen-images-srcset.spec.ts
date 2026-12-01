@@ -1,5 +1,5 @@
 import {Page} from '@playwright/test';
-import {test, expect, configureNextGenImages, getRawHtmlOfHandles, hasConvertor, isThemeAvailable, themes} from './lib/next-gen-images';
+import {test, expect, configureNextGenImages, expectValidSourceAttributes, getRawHtmlOfHandles, hasConvertor, isThemeAvailable, themes} from './lib/next-gen-images';
 
 /**
  * An image with a srcset should get a WebP source with a converted srcset, using local storage.
@@ -33,6 +33,7 @@ for (const theme of themes) {
         test('renders a WebP source with a converted srcset', async function ({page}) {
             await configureNextGenImages(page, {}, theme);
             const html = await getContainerHtml(page);
+            expectValidSourceAttributes(html);
 
             const picture = html.match(/<picture[^>]*>([\s\S]*?)<\/picture>/);
             expect(picture, 'Picture').toBeTruthy();

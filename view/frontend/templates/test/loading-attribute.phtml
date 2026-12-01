@@ -16,4 +16,5 @@ $imageUrl = $escaper->escapeUrl($block->getViewFileUrl('Yireo_NextGenImages::ima
     <img src="<?= /* @noEscape */ $imageUrl ?>" alt="eager" loading="eager">
     <img src="<?= /* @noEscape */ $imageUrl ?>" alt="fetchpriority" fetchpriority="high">
     <img src="<?= /* @noEscape */ $imageUrl ?>" alt="fetchpriority-lazy" fetchpriority="high" loading="lazy">
+    <img src="<?= /* @noEscape */ $imageUrl ?>" alt="all-attributes" decoding="async" fetchpriority="high" loading="eager" class="all-attributes" sizes="100vw">
 </div>

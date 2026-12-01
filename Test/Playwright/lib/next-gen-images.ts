@@ -120,6 +120,20 @@ export function getContainer(html: string, id: string): string {
 }
 
 /**
+ * Assert that all source tags within the HTML only carry attributes that are valid for a source tag
+ */
+export function expectValidSourceAttributes(html: string) {
+    const allowedAttributes = ['type', 'srcset', 'data-srcset', 'sizes', 'media'];
+    const sources = [...html.matchAll(/<source\s([^>]*)>/g)];
+    expect(sources.length, 'Number of source tags').toBeGreaterThan(0);
+
+    for (const source of sources) {
+        const attributes = [...source[1].matchAll(/([^\s=]+)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/g)].map(match => match[1].toLowerCase());
+        expect(attributes.filter(attribute => !allowedAttributes.includes(attribute)), `Invalid attributes in ${source[0]}`).toEqual([]);
+    }
+}
+
+/**
  * Open a storefront URL, skipping the test when it does not exist (like when sample data is not installed)
  */
 export async function gotoOrSkip(page: Page, url: string, reason: string) {
