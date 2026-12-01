@@ -6,17 +6,45 @@
 
 $script = <<<'SCRIPT'
     (function () {
-        const originalInitProductItemImage = initProductItemImage;
-        window.initProductItemImage = function (...componentArgs) {
-            const result = originalInitProductItemImage(...componentArgs);
-            const originalUpdateImage = result.updateImage;
-            result.updateImage = function(...methodArgs) {
-                originalUpdateImage.call(this, ...methodArgs);
-                document.dispatchEvent(new CustomEvent('after-product-item-image-update', {detail: this.$el}));
+        const wrapInitProductItemImage = function () {
+            const originalInitProductItemImage = window.initProductItemImage;
+            if (typeof originalInitProductItemImage !== 'function' || originalInitProductItemImage.yireoNextGenImages) {
+                return;
+            }
+
+            const initProductItemImageWithNextGenImages = function (...componentArgs) {
+                const component = originalInitProductItemImage.apply(this, componentArgs);
+                const originalUpdateImage = component && component.updateImage;
+                if (typeof originalUpdateImage !== 'function') {
+                    return component;
+                }
+
+                component.updateImage = function (...methodArgs) {
+                    originalUpdateImage.apply(this, methodArgs);
+                    const image = this.$event && this.$event.detail;
+                    if (!image || !image.medium) {
+                        return;
+                    }
+
+                    document.dispatchEvent(new CustomEvent('yireo-nextgenimages-product-item-image-update', {
+                        detail: {element: this.$el, image: image}
+                    }));
+                    document.dispatchEvent(new CustomEvent('after-product-item-image-update', {detail: this.$el}));
+                };
+
+                return component;
             };
 
-            return result;
+            initProductItemImageWithNextGenImages.yireoNextGenImages = true;
+            window.initProductItemImage = initProductItemImageWithNextGenImages;
         };
+
+        window.addEventListener('alpine:init', () => {
+            wrapInitProductItemImage();
+            if (typeof window.initProductItemImage === 'function' && window.initProductItemImage.yireoNextGenImages) {
+                window.Alpine.data('initProductItemImage', window.initProductItemImage);
+            }
+        }, {once: true});
     })();
 SCRIPT;
 ?>
