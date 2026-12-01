@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Fixed
+- Build correct media and static URLs when `pub/media` or `pub/static` is a symlink, instead of falling back to the web URL with store code (#102)
 
 ## [0.5.18] - 24 November 2026
 ### Security

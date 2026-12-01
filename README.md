@@ -41,6 +41,15 @@ Yes, just add `fetchpriority="high"` to the image HTML of your choice.
 ### Are PageBuilder background images (including mobile images) converted?
 Yes, as long as the setting **Convert CSS backgrounds** (`yireo_nextgenimages/settings/convert_css_backgrounds`) is enabled. This setting is disabled by default. PageBuilder renders the desktop and mobile background images of rows, banners and sliders as `background-image: url(...)` in a `<style>` block, using a generated class `.background-image-<id>`. Both rules get an additional `image-set()` declaration (see below), so browsers keep using the original image when they don't support the converted format.
 
+### Can I prevent a specific image from being converted into a `<picture>` element?
+Yes, add the attribute `data-nextgenimages-skip` to the image HTML:
+
+```html
+<img src="/media/foo.jpg" alt="Foo" data-nextgenimages-skip>
+```
+
+To skip an entire page, add the XML layout handle `nextgenimages_skip` (or `webp_skip`) to it, for example with `<update handle="nextgenimages_skip"/>`. Image HTML inside a `<script>` (like `var html = '<img src="...">';`) or a `<textarea>` is never converted.
+
 ### Can I call upon the convertor directly?
 Yes, you can. You can inject the class `Yireo\NextGenImages\Image\ImageCollector` as a block argument via the XML layout (or alternatively use the LokiComponents `$viewModelFactory` or the Hyva `$viewModels` to instantiate it) and then call upon it as follows:
 
