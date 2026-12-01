@@ -15,6 +15,8 @@ class HtmlReplacer
 {
     private const MARKER_CODE = 'data-yireo-ngi-marker';
 
+    private const SKIP_ATTRIBUTE = 'data-nextgenimages-skip';
+
     // Quotes only delimit an attribute value directly after "=", so stray quotes can't make a match overrun
     private const IMAGE_TAG_BODY_REGEX = '(?>=\s*"[^"]*"|=\s*\'[^\']*\'|[^>])*+';
 
@@ -188,10 +190,10 @@ class HtmlReplacer
      */
     private function getPictureHtmlFromImage(DOMElement $image, string $imageHtml): string
     {
-        if (!$this->isAllowedByParentNode($image)) {
+        if ($image->hasAttribute(self::SKIP_ATTRIBUTE) || !$this->isAllowedByParentNode($image)) {
             return '';
         }
-        
+
         $imageUrls = $this->getImageUrlsFromElement($image);
         if (empty($imageUrls)) {
             return '';

@@ -38,6 +38,15 @@ A module `Foo_Bar` could add a `etc/di.xml` file to add a new convertor (a class
 ### Can I skip lazy loading of images?
 Yes, just add `fetchpriority="high"` to the image HTML of your choice.
 
+### Can I prevent a specific image from being converted into a `<picture>` element?
+Yes, add the attribute `data-nextgenimages-skip` to the image HTML:
+
+```html
+<img src="/media/foo.jpg" alt="Foo" data-nextgenimages-skip>
+```
+
+To skip an entire page, add the XML layout handle `nextgenimages_skip` (or `webp_skip`) to it, for example with `<update handle="nextgenimages_skip"/>`. Image HTML inside a `<script>` (like `var html = '<img src="...">';`) or a `<textarea>` is never converted.
+
 ### Can I call upon the convertor directly?
 Yes, you can. You can inject the class `Yireo\NextGenImages\Image\ImageCollector` as a block argument via the XML layout (or alternatively use the LokiComponents `$viewModelFactory` or the Hyva `$viewModels` to instantiate it) and then call upon it as follows:
 

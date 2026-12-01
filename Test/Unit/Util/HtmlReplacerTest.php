@@ -186,6 +186,30 @@ class HtmlReplacerTest extends AbstractTestCase
                 '<textarea><img src="/a.jpg"></textarea><img src="/b.jpg">',
                 '<textarea><img src="/a.jpg"></textarea><picture><img src="/b.jpg"></picture>',
             ],
+            'image with skip attribute is left alone' => [
+                '<img src="/a.jpg" data-nextgenimages-skip><img src="/b.jpg">',
+                '<img src="/a.jpg" data-nextgenimages-skip><picture><img src="/b.jpg"></picture>',
+            ],
+            'identical image with skip attribute is left alone' => [
+                '<img src="/a.jpg" data-nextgenimages-skip="1"><img src="/a.jpg">',
+                '<img src="/a.jpg" data-nextgenimages-skip="1"><picture><img src="/a.jpg"></picture>',
+            ],
+            'srcset image with skip attribute is left alone' => [
+                '<img srcset="/a.jpg 1x, /a2.jpg 2x" src="/a.jpg" DATA-NEXTGENIMAGES-SKIP>',
+                '<img srcset="/a.jpg 1x, /a2.jpg 2x" src="/a.jpg" DATA-NEXTGENIMAGES-SKIP>',
+            ],
+            'alpine image with skip attribute is left alone' => [
+                '<img :src="\'/a.jpg\'" data-nextgenimages-skip>',
+                '<img :src="\'/a.jpg\'" data-nextgenimages-skip>',
+            ],
+            'skip attribute on other element is ignored' => [
+                '<div data-nextgenimages-skip><img src="/a.jpg"></div>',
+                '<div data-nextgenimages-skip><picture><img src="/a.jpg"></picture></div>',
+            ],
+            'skip attribute name inside other attribute value is ignored' => [
+                '<img src="/a.jpg" alt="data-nextgenimages-skip">',
+                '<picture><img src="/a.jpg" alt="data-nextgenimages-skip"></picture>',
+            ],
         ];
     }
 
