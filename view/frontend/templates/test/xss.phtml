@@ -23,4 +23,6 @@ $payload = $escaper->escapeHtml('"><svg/onload=alert(1)>');
     <img src="<?= /* @noEscape */ $imageUrl ?>"
          media="all<?= /* @noEscape */ $payload ?>"
          alt="xss-media">
+    <span style="background-image: url(<?= /* @noEscape */ $imageUrl ?><?= /* @noEscape */ $payload ?>)">xss-css-url</span>
+    <span title="<?= /* @noEscape */ $payload ?>" style="background-image: url(<?= /* @noEscape */ $imageUrl ?>)">xss-css-title</span>
 </div>

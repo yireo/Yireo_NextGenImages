@@ -74,6 +74,17 @@ class ImageTest extends AbstractTestCase
         $this->assertSame('/media/foobar.jpg', (string)$image);
     }
 
+    public function testGetUrlWithQuery()
+    {
+        $image = new Image('/tmp/pub/foobar.jpg', '/media/foobar.jpg', null, 'width=320&height=320');
+        $this->assertSame('/media/foobar.jpg?width=320&height=320', $image->getUrl());
+        $this->assertSame('width=320&height=320', $image->getQuery());
+        $this->assertSame('/tmp/pub/foobar.jpg', $image->getPath());
+
+        $image->setQuery('');
+        $this->assertSame('/media/foobar.jpg', $image->getUrl());
+    }
+
     public function testSetSrcSet()
     {
         $image = new Image('/tmp/pub/foobar.jpg', '/media/foobar.jpg');

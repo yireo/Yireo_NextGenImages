@@ -55,7 +55,7 @@ class AddImagesToConfigurableJsonConfigTest extends AbstractTestCase
         ]);
         $result = json_decode($plugin->afterGetJsonConfig($this->objectManager->get(Configurable::class), $json), true);
 
-        $this->assertSame($this->getMediaFixtureUrl(self::FOLDER, 'test1.webp'), $result['images'][42][0]['img_webp']);
+        $this->assertSame($this->getMediaFixtureUrl(self::FOLDER, 'test1.jpg.webp'), $result['images'][42][0]['img_webp']);
         $this->assertTrue($result['images'][42][0]['isMain']);
     }
 }

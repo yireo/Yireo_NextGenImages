@@ -1,0 +1,20 @@
+<?php declare(strict_types=1);
+
+use Magento\Framework\Escaper;
+use Magento\Framework\View\Element\Template;
+use Magento\Framework\View\Helper\SecureHtmlRenderer;
+
+/** @version 0.5.18 */
+/** @var Template $block */
+/** @var Escaper $escaper */
+/** @var SecureHtmlRenderer $secureRenderer */
+
+$imageUrl = $escaper->escapeUrl($block->getViewFileUrl('Yireo_NextGenImages::images/test-loading-attribute.jpg'));
+$script = 'window.yireoNextGenImagesTest = {"urlTemplate":"?price=<%- from %>-<%- to %>",'
+    . '"single":\'<%- count %> products\'};';
+?>
+<div id="yireo-nextgenimages-test-malformed-image">
+    <img src="<?= /* @noEscape */ $imageUrl ?>" alt="stray-quote" class="image" "/>
+    <img src="<?= /* @noEscape */ $imageUrl ?>" alt=O'Reilly>
+</div>
+<?= /* @noEscape */ $secureRenderer->renderTag('script', [], $script, false) ?>

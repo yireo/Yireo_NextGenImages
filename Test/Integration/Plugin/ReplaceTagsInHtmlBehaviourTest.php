@@ -40,11 +40,11 @@ class ReplaceTagsInHtmlBehaviourTest extends AbstractTestCase
 
         $this->assertStringContainsString('<picture>', $output);
         $this->assertStringContainsString(
-            '<source type="image/webp" srcset="'.$this->getMediaFixtureUrl(self::FOLDER, 'test1.webp').'">',
+            '<source type="image/webp" srcset="'.$this->getMediaFixtureUrl(self::FOLDER, 'test1.jpg.webp').'">',
             $output
         );
         $this->assertStringContainsString('alt="Test"', $output);
-        $this->assertFileExists($this->fixtureMediaFolder.'/test1.webp');
+        $this->assertFileExists($this->fixtureMediaFolder.'/test1.jpg.webp');
     }
 
     /**

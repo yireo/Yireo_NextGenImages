@@ -30,13 +30,15 @@ for (const theme of themes) {
         test.skip(!hasConvertor(), 'No convertor module (like Yireo_Webp2 or Yireo_Avif) is enabled');
 
         test('does not render payloads as raw HTML', async function ({page}) {
-            await configureNextGenImages(page, {}, theme);
+            await configureNextGenImages(page, {'yireo_nextgenimages/settings/convert_css_backgrounds': 1}, theme);
             const html = await getContainerHtml(page);
 
             expect(html, 'Raw HTML of container').not.toContain('<svg');
             expect(html, 'Converted images').toMatch(/<picture[^>]*>[\s\S]*?<source[^>]+type="image\/(webp|avif)"/);
             expect(html, 'Escaped sizes of source').toMatch(/<source[^>]+sizes="100vw&quot;&gt;&lt;svg\/onload=alert\(1\)&gt;"/);
             expect(html, 'Escaped media of source').toMatch(/<source[^>]+media="all&quot;&gt;&lt;svg\/onload=alert\(1\)&gt;"/);
+            expect(html, 'CSS background with payload in URL').toMatch(/<span style="background-image: url\([^)"]+&quot;&gt;&lt;svg\/onload=alert\(1\)&gt;\)">xss-css-url/);
+            expect(html, 'CSS background next to payload').toMatch(/<span title="&quot;&gt;&lt;svg\/onload=alert\(1\)&gt;" style="background-image: url\([^)"]+\); background-image: image-set\([^"]+\)">xss-css-title/);
 
             const dialogs: string[] = [];
             page.on('dialog', async dialog => {

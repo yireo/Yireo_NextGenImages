@@ -11,6 +11,8 @@ class ImageFactory
 {
     public const SRCSET_DESCRIPTOR_REGEX = '/^(\d+w|(\d+|\d*\.\d+)x)$/D';
 
+    public const QUERY_REGEX = '/^[A-Za-z0-9\-._~%!$&\'()*+;=:@\/?]+$/D';
+
     private ObjectManagerInterface $objectManager;
 
     private UrlConvertor $urlConvertor;
@@ -49,27 +51,44 @@ class ImageFactory
         // Use reset() to get first element regardless of key type. Without this, when srcSet images have
         // string key descriptors (e.g., '480w' => 'url'), $urls[0] returns null, making baseUrl empty
         // and breaking functionality. Cast to string to handle false (empty array) and null cases.
-        $baseUrl = $this->cleanUrl((string)reset($urls));
+        $firstUrl = (string)reset($urls);
+        $baseUrl = $this->cleanUrl($firstUrl);
+        $query = $this->getQuery($firstUrl);
         $srcSet = $this->getSrcSet($urls);
         $path = $this->urlConvertor->getFilenameFromUrl($baseUrl);
-        return $this->objectManager->create(Image::class, ['path' => $path, 'url' => $baseUrl, 'srcSet' => $srcSet]);
+        return $this->objectManager->create(
+            Image::class,
+            ['path' => $path, 'url' => $baseUrl, 'srcSet' => $srcSet, 'query' => $query]
+        );
     }
-    
+
     private function cleanUrl(string $url): string
     {
-        if (strpos($url, 'http') !== false) {
-            return explode('?', $url)[0];
-        }
-        
-        return $url;
+        return (string)preg_replace('/[?#].*$/s', '', $url);
     }
-    
+
+    private function getQuery(string $url): string
+    {
+        $query = (string)parse_url($url, PHP_URL_QUERY);
+        if ($query === '' || !preg_match(self::QUERY_REGEX, $query)) {
+            return '';
+        }
+
+        return $query;
+    }
+
+    private function getUrlWithQuery(string $url): string
+    {
+        $query = $this->getQuery($url);
+        return $this->cleanUrl($url) . ($query !== '' ? '?' . $query : '');
+    }
+
     private function getSrcSet(array $urls): string
     {
         $srcSetPieces = [];
         foreach ($urls as $key => $url) {
             if (is_int($key)) {
-                $srcSetPieces[] = $this->cleanUrl($url);
+                $srcSetPieces[] = $this->getUrlWithQuery((string)$url);
                 continue;
             }
 
@@ -77,7 +96,7 @@ class ImageFactory
                 continue;
             }
 
-            $srcSetPieces[] = $this->cleanUrl($url) . ' ' . $key;
+            $srcSetPieces[] = $this->getUrlWithQuery((string)$url) . ' ' . $key;
         }
         
         return implode(',', $srcSetPieces);

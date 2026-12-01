@@ -36,8 +36,8 @@ class ConvertCommandTest extends AbstractTestCase
         $tester = $this->getConvertCommandTester();
 
         $this->assertSame(Command::SUCCESS, $tester->execute(['image' => $folder.'/test1.jpg']));
-        $this->assertStringContainsString('Converted image to '.$folder.'/test1.webp', $tester->getDisplay());
-        $this->assertFileExists($folder.'/test1.webp');
+        $this->assertStringContainsString('Converted image to '.$folder.'/test1.jpg.webp', $tester->getDisplay());
+        $this->assertFileExists($folder.'/test1.jpg.webp');
     }
 
     public function testFailsWithMissingImage(): void
@@ -60,7 +60,7 @@ class ConvertCommandTest extends AbstractTestCase
 
         $display = $tester->getDisplay();
         $this->assertStringContainsString($folder.'/test1.jpg', $display);
-        $this->assertStringContainsString($folder.'/test1.webp', $display);
+        $this->assertStringContainsString($folder.'/test1.jpg.webp', $display);
         $this->assertMatchesRegularExpression('/Source exists\s+\|\s+Yes/', $display);
         $this->assertMatchesRegularExpression('/Target exists\s+\|\s+No/', $display);
     }

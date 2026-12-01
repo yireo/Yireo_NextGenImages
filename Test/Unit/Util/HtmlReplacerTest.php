@@ -115,10 +115,6 @@ class HtmlReplacerTest extends AbstractTestCase
                 '<div><img src="data:image/gif;base64,foobar"/></div>'
             ],
             [
-                '<div style="background-image: url(http://localhost/img/test.png);"></div>',
-                '<div style="background-image: url(/test.png);"></div>'
-            ],
-            [
                 '<div><img src="/img/test.png"/><img src="/img/test.png"/><img src="/img/test.png"/></div>',
                 '<div><img src="/img/test.png"/><img src="/img/test.png"/><img src="/img/test.png"/></div>'
             ],
@@ -271,6 +267,72 @@ class HtmlReplacerTest extends AbstractTestCase
             .'</div>';
     }
 
+    /**
+     * @dataProvider provideMalformedImageTags
+     */
+    #[DataProvider('provideMalformedImageTags')]
+    public function testMalformedImageTagDoesNotSwallowFollowingHtml(string $imageTag, string $expectedHtml)
+    {
+        $script = '<script>var o = {"urlTemplate":"?price=<%- from %>-<%- to %>",\'a\':\'<%- count %>\'};</script>';
+        $html = '<div class="category-image">'.$imageTag.'</div><div class="category-description">x</div>'.$script;
+
+        $this->assertSame(
+            '<div class="category-image">'.$expectedHtml.'</div><div class="category-description">x</div>'.$script,
+            $this->getHtmlReplacerWithRealDom()->replace($html)
+        );
+    }
+
+    public static function provideMalformedImageTags(): array
+    {
+        return [
+            'issue 86 stray double quote' => [
+                '<img src="/media/a.png" alt="Variety&#x20;Boxes" class="image" "/>',
+                '<picture><img src="/media/a.png" alt="Variety&#x20;Boxes" class="image" "/></picture>',
+            ],
+            'stray single quote' => [
+                '<img src=\'/media/a.png\' class=\'image\' \'/>',
+                '<picture><img src=\'/media/a.png\' class=\'image\' \'/></picture>',
+            ],
+            'unquoted value with apostrophe' => [
+                '<img src=/media/a.png alt=O\'Reilly>',
+                '<picture><img src=/media/a.png alt=O\'Reilly></picture>',
+            ],
+            'spaces around equals sign' => [
+                '<img src = "/media/a.png" alt = \'a > b\' />',
+                '<picture><img src = "/media/a.png" alt = \'a > b\' /></picture>',
+            ],
+            'quoted less-than and greater-than characters' => [
+                '<img src="/media/a.png" :class="{ \'a\': b < c }" @click="() => d > e">',
+                '<picture><img src="/media/a.png" :class="{ \'a\': b < c }" @click="() => d > e"></picture>',
+            ],
+            'unclosed image tag is left alone' => [
+                '<img src="/media/a.png" <b>bold</b>',
+                '<img src="/media/a.png" <b>bold</b>',
+            ],
+        ];
+    }
+
+    /**
+     * @dataProvider provideSafeImageTags
+     */
+    #[DataProvider('provideSafeImageTags')]
+    public function testIsSafeImageTag(string $imageTag, bool $expected)
+    {
+        $method = new \ReflectionMethod(HtmlReplacer::class, 'isSafeImageTag');
+
+        $this->assertSame($expected, $method->invoke($this->getHtmlReplacerWithRealDom(), $imageTag));
+    }
+
+    public static function provideSafeImageTags(): array
+    {
+        return [
+            'plain tag' => ['<img src="/a.jpg">', true],
+            'quoted less-than' => ['<img src="/a.jpg" alt="<3" x-show=\'a < b\'>', true],
+            'markup outside quotes' => ['<img src="/a.jpg" "/></div><script>a = "<%- from %>', false],
+            'nested tag' => ['<img src="/a.jpg" <b>', false],
+        ];
+    }
+
     public function testSrcSetWithInjectedDescriptorIsSkipped()
     {
         $html = '<div><img srcset="/media/a.jpg 1x&quot;&gt;&lt;svg onload=alert(1)&gt;" alt="a"></div>';
@@ -279,6 +341,50 @@ class HtmlReplacerTest extends AbstractTestCase
 
         $this->assertSame($html, $actualHtml);
         $this->assertSame([], $this->collectedUrls);
+    }
+
+    /**
+     * @dataProvider provideAlreadyConvertedImageUrls
+     */
+    #[DataProvider('provideAlreadyConvertedImageUrls')]
+    public function testAlreadyConvertedImageIsSkipped(string $url)
+    {
+        $html = '<div><img src="'.$url.'" alt="a"></div>';
+
+        $this->assertSame($html, $this->getHtmlReplacerWithRealDom()->replace($html));
+        $this->assertSame([], $this->collectedUrls);
+    }
+
+    public static function provideAlreadyConvertedImageUrls(): array
+    {
+        return [
+            'webp target without hash' => ['/media/photo.jpg.webp'],
+            'avif target without hash' => ['/media/photo.png.avif'],
+            'webp target with query' => ['/media/photo.jpeg.webp?width=320'],
+            'folder with jpg in its name' => ['/media/photo.jpg/image.webp'],
+        ];
+    }
+
+    /**
+     * @dataProvider provideConvertibleImageUrls
+     */
+    #[DataProvider('provideConvertibleImageUrls')]
+    public function testConvertibleImageIsReplaced(string $url)
+    {
+        $html = '<img src="'.$url.'" alt="a">';
+
+        $this->assertSame('<picture>'.$html.'</picture>', $this->getHtmlReplacerWithRealDom()->replace($html));
+    }
+
+    public static function provideConvertibleImageUrls(): array
+    {
+        return [
+            'jpg' => ['/media/photo.jpg'],
+            'uppercase png' => ['/media/photo.PNG'],
+            'jpeg with query' => ['/media/photo.jpeg?width=320&amp;height=320'],
+            'jpg with fragment' => ['/media/photo.jpg#main'],
+            'alpine string expression' => ["'/media/photo.jpg'"],
+        ];
     }
 
     /**
@@ -443,6 +549,192 @@ class HtmlReplacerTest extends AbstractTestCase
         }
 
         $this->assertSame($html, $actualHtml);
+    }
+
+    /**
+     * @dataProvider provideCssBackgroundReplacements
+     */
+    #[DataProvider('provideCssBackgroundReplacements')]
+    public function testCssBackgroundIsReplacedWithImageSet(string $html, string $expectedHtml)
+    {
+        $this->assertSame($expectedHtml, $this->getHtmlReplacerForCssBackgrounds()->replace($html));
+    }
+
+    public static function provideCssBackgroundReplacements(): array
+    {
+        $jpgImageSet = "image-set(url('/media/a.avif') type('image/avif'), "
+            ."url('/media/a.webp') type('image/webp'), url('/media/a.jpg') type('image/jpeg'))";
+
+        return [
+            'relative url' => [
+                '<div style="background-image: url(/media/a.jpg);"></div>',
+                '<div style="background-image: url(/media/a.jpg); background-image: '.$jpgImageSet.';"></div>',
+            ],
+            'quoted url without trailing semicolon' => [
+                '<div class="x" style="background-image:url(\'/media/a.jpg\')">x</div>',
+                '<div class="x" style="background-image:url(\'/media/a.jpg\'); background-image: '.$jpgImageSet.'">x</div>',
+            ],
+            'shorthand in single quoted attribute' => [
+                '<div style=\'color: red; background: #fff url("http://localhost/media/b.png") no-repeat;\'></div>',
+                '<div style=\'color: red; background: #fff url("http://localhost/media/b.png") no-repeat; '
+                .'background-image: image-set(url("http://localhost/media/b.avif") type("image/avif"), '
+                .'url("http://localhost/media/b.webp") type("image/webp"), '
+                .'url("http://localhost/media/b.png") type("image/png"));\'></div>',
+            ],
+            'important' => [
+                '<div style="background-image: url(/media/a.jpg) !important"></div>',
+                '<div style="background-image: url(/media/a.jpg) !important; background-image: '.$jpgImageSet
+                .' !important"></div>',
+            ],
+            'uppercase' => [
+                '<DIV STYLE="BACKGROUND-IMAGE: URL(/media/a.jpg)"></DIV>',
+                '<DIV STYLE="BACKGROUND-IMAGE: URL(/media/a.jpg); background-image: '.$jpgImageSet.'"></DIV>',
+            ],
+            'style after attribute containing a style lookalike' => [
+                '<div title="style=\'background: url(/media/a.jpg)\'" hidden style="background: url(/media/a.jpg)"></div>',
+                '<div title="style=\'background: url(/media/a.jpg)\'" hidden style="background: url(/media/a.jpg); '
+                .'background-image: '.$jpgImageSet.'"></div>',
+            ],
+        ];
+    }
+
+    /**
+     * @dataProvider provideUnchangedCssBackgrounds
+     */
+    #[DataProvider('provideUnchangedCssBackgrounds')]
+    public function testCssBackgroundIsNotReplaced(string $html)
+    {
+        $this->assertSame($html, $this->getHtmlReplacerForCssBackgrounds()->replace($html));
+    }
+
+    public static function provideUnchangedCssBackgrounds(): array
+    {
+        return [
+            'script' => ['<script>var s = \'<div style="background: url(/media/a.jpg)">\';</script>'],
+            'style element' => ['<style>.a { background: url(/media/a.jpg); }</style>'],
+            'comment' => ['<!-- <div style="background: url(/media/a.jpg)"></div> -->'],
+            'textarea' => ['<textarea><div style="background: url(/media/a.jpg)"></div></textarea>'],
+            'text' => ['<p>background: url(/media/a.jpg)</p>'],
+            'other attribute' => ['<div data-style="background: url(/media/a.jpg)"></div>'],
+            'alpine binding' => ['<div :style="\'background: url(/media/a.jpg)\'"></div>'],
+            'unquoted style' => ['<div style=background:url(/media/a.jpg)></div>'],
+            'remote url' => ['<div style="background: url(http://remote/a.jpg)"></div>'],
+            'scheme' => ['<div style="background: url(javascript:a.jpg)"></div>'],
+            'query string' => ['<div style="background: url(/media/a.jpg?x=1)"></div>'],
+            'quote in url' => ['<div style="background: url(\'/media/a\\\'.jpg\')"></div>'],
+            'entity in url' => ['<div style="background: url(&quot;/media/a.jpg&quot;)"></div>'],
+            'missing file' => ['<div style="background: url(/media/missing.jpg)"></div>'],
+            'no converted images' => ['<div style="background: url(/media/skip.jpg)"></div>'],
+            'unsupported extension' => ['<div style="background: url(/media/a.gif)"></div>'],
+            'multiple backgrounds' => ['<div style="background: url(/media/a.jpg), url(/media/b.jpg)"></div>'],
+            'existing image-set' => [
+                '<div style="background: url(/media/a.jpg); background-image: image-set(url(/media/a.jpg) 1x)"></div>',
+            ],
+            'background color' => ['<div style="background-color: red"></div>'],
+            'vendor prefixed property' => ['<div style="-x-background: url(/media/a.jpg)"></div>'],
+            'unsafe converted url' => ['<div style="background: url(/media/unsafe.jpg)"></div>'],
+            'already converted url' => ['<div style="background: url(/media/a.jpg.webp)"></div>'],
+        ];
+    }
+
+    public function testCssBackgroundReplacementIsIdempotent()
+    {
+        $htmlReplacer = $this->getHtmlReplacerForCssBackgrounds();
+        $html = $htmlReplacer->replace('<div style="background: url(/media/a.jpg)"></div>');
+
+        $this->assertSame($html, $htmlReplacer->replace($html));
+    }
+
+    public function testCssBackgroundImageIsConvertedOncePerUrl()
+    {
+        $htmlReplacer = $this->getHtmlReplacerForCssBackgrounds();
+        $htmlReplacer->replace(str_repeat('<div style="background: url(/media/a.jpg)"></div>', 3));
+        $htmlReplacer->replace('<span style="background: url(/media/a.jpg)"></span>');
+
+        $this->assertSame(['/media/a.jpg'], $this->collectedUrls);
+    }
+
+    public function testCssBackgroundDoesNotTouchSameUrlElsewhere()
+    {
+        $html = '<div style="background: url(/media/a.jpg)">'
+            .'<img src="/media/a.jpg"/>'
+            .'<a data-image="/media/a.jpg" href="/media/a.jpg">x</a>'
+            .'</div>';
+
+        $actualHtml = $this->getHtmlReplacerForCssBackgrounds()->replace($html);
+
+        $this->assertStringContainsString('<picture><img src="/media/a.jpg"/></picture>', $actualHtml);
+        $this->assertStringContainsString('<a data-image="/media/a.jpg" href="/media/a.jpg">x</a>', $actualHtml);
+        $this->assertStringContainsString("url('/media/a.webp') type('image/webp')", $actualHtml);
+    }
+
+    public function testCssBackgroundIsSkippedWhenDisabled()
+    {
+        $html = '<div style="background: url(/media/a.jpg)"></div>';
+
+        $this->assertSame($html, $this->getHtmlReplacerForCssBackgrounds(false)->replace($html));
+        $this->assertSame([], $this->collectedUrls);
+    }
+
+    private function getHtmlReplacerForCssBackgrounds(bool $enabled = true): HtmlReplacer
+    {
+        $urlConvertor = $this->getMagentoMock(UrlConvertor::class);
+        $urlConvertor->method('isLocal')->willReturnCallback(function (string $url) {
+            return str_starts_with($url, '/') || str_starts_with($url, 'http://localhost/');
+        });
+
+        $imageFactory = $this->getMagentoMock(ImageFactory::class);
+        $imageFactory->method('createFromUrl')->willReturnCallback(function ($url) {
+            $url = is_array($url) ? (string)reset($url) : $url;
+            $this->collectedUrls[] = $url;
+            if (str_contains($url, 'missing')) {
+                throw new NotFoundException('missing');
+            }
+
+            return new Image('/tmp/pub'.$url, $url);
+        });
+
+        $imageCollector = $this->getMagentoMock(ImageCollector::class);
+        $imageCollector->method('collectFromImage')->willReturnCallback(function (Image $image) {
+            $url = $image->getUrl();
+            if (str_contains($url, 'skip')) {
+                return [];
+            }
+
+            if (str_contains($url, 'unsafe')) {
+                return [new Image('/tmp/pub/x.webp', "/media/x'.webp")];
+            }
+
+            $images = [];
+            foreach (['avif', 'webp'] as $extension) {
+                $targetUrl = (string)preg_replace('/\.(jpg|png)$/', '.'.$extension, $url);
+                $images[] = new Image('/tmp/pub/x.'.$extension, $targetUrl);
+            }
+
+            return $images;
+        });
+
+        $pictureFactory = $this->getMagentoMock(PictureFactory::class);
+        $pictureFactory->method('create')->willReturnCallback(
+            function (Image $image, $images, string $imageHtml) {
+                $block = $this->getMagentoMock(Picture::class);
+                $block->method('toHtml')->willReturn('<picture>'.$imageHtml.'</picture>');
+
+                return $block;
+            }
+        );
+
+        $config = $this->getMagentoMock(Config::class);
+        $config->method('convertCssBackgrounds')->willReturn($enabled);
+
+        return new HtmlReplacer(
+            $urlConvertor,
+            $imageCollector,
+            $pictureFactory,
+            $imageFactory,
+            $config,
+            new DomUtils()
+        );
     }
 
     private function getHtmlReplacerWithRealDom(): HtmlReplacer

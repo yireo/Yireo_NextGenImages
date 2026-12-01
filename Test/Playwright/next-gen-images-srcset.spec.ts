@@ -46,8 +46,8 @@ for (const theme of themes) {
 
             const entries = srcSet![1].split(',').map(entry => entry.trim().split(/\s+/));
             expect(entries.map(entry => entry[1]), 'Descriptors').toEqual(['1x', '2x']);
-            expect(entries[0][0]).toMatch(/test-loading-attribute\.webp$/);
-            expect(entries[1][0]).toMatch(/test-srcset-2x\.webp$/);
+            expect(entries[0][0]).toMatch(/test-loading-attribute\.jpg\.webp$/);
+            expect(entries[1][0]).toMatch(/test-srcset-2x\.jpg\.webp$/);
 
             for (const [url] of entries) {
                 const response = await page.request.get(url);

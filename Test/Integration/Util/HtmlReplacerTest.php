@@ -225,6 +225,30 @@ class HtmlReplacerTest extends AbstractTestCase
                 "<script>var imgElement = '<img src=\"/media/tmp/test1.jpg\" />';</script>",
             ],
             [
+                '<div><img src="/media/tmp/test1.jpg" class="image" "/></div>'
+                .'<script>var o = {"urlTemplate":"?price=<%- from %>-<%- to %>"};</script>',
+                '<div>'
+                .'<picture class="image">'
+                .'<source type="image/jpeg" srcset="/media/tmp/test1.jpg">'
+                .'<source type="image/webp" srcset="/media/tmp/test1.webp">'
+                .'<img src="/media/tmp/test1.jpg" class="image" " loading="lazy" />'
+                .'</picture>'
+                .'</div>'
+                .'<script>var o = {"urlTemplate":"?price=<%- from %>-<%- to %>"};</script>',
+            ],
+            [
+                '<div><img src="/media/tmp/test1.jpg" alt=O\'Reilly></div>'
+                ."<script>var s = '<%- count %>';</script>",
+                '<div>'
+                .'<picture>'
+                .'<source type="image/jpeg" srcset="/media/tmp/test1.jpg">'
+                .'<source type="image/webp" srcset="/media/tmp/test1.webp">'
+                .'<img src="/media/tmp/test1.jpg" alt=O\'Reilly loading="lazy">'
+                .'</picture>'
+                .'</div>'
+                ."<script>var s = '<%- count %>';</script>",
+            ],
+            [
                 '<div>'
                 .'<img :src="/media/tmp/test1.jpg"/>'
                 .'</div>',
@@ -346,6 +370,7 @@ class HtmlReplacerTest extends AbstractTestCase
     }
 
     /**
+     * @return void
      * @magentoAppArea frontend
      * @magentoConfigFixture current_store yireo_nextgenimages/settings/enabled 1
      * @magentoConfigFixture current_store yireo_nextgenimages/settings/convert_css_backgrounds 1
@@ -420,6 +445,45 @@ class HtmlReplacerTest extends AbstractTestCase
             .'@media only screen and (max-width: 768px) {.background-image-6750a1b2c3d4e '
             .'{background-image: url('.$mobile.');}}</style>'
             .'</div>';
+    }
+
+    /**
+     * @return void
+     * @magentoAppArea frontend
+     * @magentoConfigFixture current_store yireo_nextgenimages/settings/enabled 1
+     * @magentoConfigFixture current_store yireo_nextgenimages/settings/convert_css_backgrounds 1
+     */
+    public function testCssBackgroundGetsImageSetWithFallback()
+    {
+        $om = ObjectManager::getInstance();
+        $mediaFolder = $this->copyXssImages();
+
+        $convertorListing = $om->create(ConvertorListing::class, [
+            'convertors' => [$om->create(FakeWebpConvertor::class)],
+        ]);
+        $imageCollector = $om->create(ImageCollector::class, ['convertorListing' => $convertorListing]);
+        $htmlReplacer = $om->create(HtmlReplacer::class, ['imageCollector' => $imageCollector]);
+
+        $webpUrl = self::XSS_IMAGE_URL.'.webp';
+        try {
+            $html = '<div style="background-image: url('.self::XSS_IMAGE_URL.');">'
+                .'<script>var url = "background: url('.self::XSS_IMAGE_URL.')";</script>'
+                .'</div>';
+            $resultingHtml = $htmlReplacer->replace($html);
+            $webpExists = file_exists($mediaFolder.'/test1.jpg.webp');
+        } finally {
+            $om->get(File::class)->deleteDirectory($mediaFolder);
+        }
+
+        $this->assertTrue($webpExists);
+        $this->assertSame(
+            '<div style="background-image: url('.self::XSS_IMAGE_URL.'); background-image: image-set('
+            ."url('".$webpUrl."') type('image/webp'), "
+            ."url('".self::XSS_IMAGE_URL."') type('image/jpeg'));\">"
+            .'<script>var url = "background: url('.self::XSS_IMAGE_URL.')";</script>'
+            .'</div>',
+            $resultingHtml
+        );
     }
 
     private function copyXssImages(): string

@@ -29,7 +29,7 @@ class WithoutPluginsTest extends AbstractRemoteStorageTestCase
 
         $this->assertFalse($file->fileExists($localPath));
         $this->assertFalse(
-            $file->needsConversion($localPath, $this->getLocalMediaPath('test1.webp')),
+            $file->needsConversion($localPath, $this->getLocalMediaPath('test1.jpg.webp')),
             'Without remote storage support, the conversion is silently skipped'
         );
     }
@@ -47,7 +47,7 @@ class WithoutPluginsTest extends AbstractRemoteStorageTestCase
         }
 
         $this->assertSame([false], FakeWebpConvertor::$sourceExistedLocally);
-        $this->assertFileDoesNotExist($this->getRemotePath('media/'.self::TEST_FOLDER.'/test1.webp'));
+        $this->assertFileDoesNotExist($this->getRemotePath('media/'.self::TEST_FOLDER.'/test1.jpg.webp'));
     }
 
     private function createOriginalFile(): File

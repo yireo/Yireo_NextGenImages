@@ -56,9 +56,9 @@ class AddImagesToGalleryImagesJsonTest extends AbstractTestCase
         ]);
         $result = json_decode($plugin->afterGetGalleryImagesJson($this->objectManager->get(Gallery::class), $json), true);
 
-        $this->assertSame($this->getMediaFixtureUrl(self::FOLDER, 'test1.webp'), $result[0]['thumb_webp']);
-        $this->assertSame($this->getMediaFixtureUrl(self::FOLDER, 'test2.webp'), $result[0]['img_webp']);
+        $this->assertSame($this->getMediaFixtureUrl(self::FOLDER, 'test1.jpg.webp'), $result[0]['thumb_webp']);
+        $this->assertSame($this->getMediaFixtureUrl(self::FOLDER, 'test2.jpg.webp'), $result[0]['img_webp']);
         $this->assertArrayNotHasKey('full_webp', $result[0]);
-        $this->assertFileExists($this->fixtureMediaFolder.'/test2.webp');
+        $this->assertFileExists($this->fixtureMediaFolder.'/test2.jpg.webp');
     }
 }

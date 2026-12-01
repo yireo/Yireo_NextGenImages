@@ -1,0 +1,20 @@
+<?php declare(strict_types=1);
+
+use Magento\Framework\Escaper;
+use Magento\Framework\View\Element\Template;
+
+/** @version 0.5.18 */
+/** @var Template $block */
+/** @var Escaper $escaper */
+
+$imageUrl = $escaper->escapeUrl($block->getViewFileUrl('Yireo_NextGenImages::images/test-loading-attribute.jpg'));
+?>
+<div id="yireo-nextgenimages-test-css-background">
+    <span id="yireo-nextgenimages-test-css-background-element"
+          style="display: block; width: 100px; height: 100px; background-image: url(<?= /* @noEscape */ $imageUrl ?>);"></span>
+    <img src="<?= /* @noEscape */ $imageUrl ?>" alt="same-url">
+    <span data-background="<?= /* @noEscape */ $imageUrl ?>"></span>
+    <script>
+        window.yireoNextGenImagesCssBackgroundTest = 'background: url(<?= /* @noEscape */ $imageUrl ?>)';
+    </script>
+</div>

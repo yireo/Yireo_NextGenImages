@@ -5,6 +5,7 @@ export const defaultConfig = {
     'yireo_nextgenimages/settings/enabled': 1,
     'yireo_nextgenimages/settings/convert_images': 1,
     'yireo_nextgenimages/settings/target_directory': 'same_as_source',
+    'yireo_nextgenimages/settings/hash': 0,
     'yireo_webp2/settings/enabled': 1,
 };
 
