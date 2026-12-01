@@ -38,6 +38,34 @@ class PictureTest extends AbstractTestCase
 
     /**
      * @return void
+     * @magentoConfigFixture current_store yireo_nextgenimages/settings/lazy_loading 0
+     */
+    public function testSourceTagsOnlyContainAllowedAttributes()
+    {
+        $this->setAreaCodeToFrontend();
+
+        $originalImage = new Image('/tmp/pub/images/test.jpg', '/images/test.jpg');
+        $images = [new Image('/tmp/pub/images/test.webp', '/images/test.webp')];
+        $originalTag = '<img src="/images/test.jpg" alt="Meubellakken" decoding="async"'
+            .' fetchpriority="high" loading="eager" class="foobar" sizes="100vw"/>';
+
+        $pictureFactory = $this->objectManager->create(PictureFactory::class);
+        $html = $pictureFactory->create($originalImage, $images, $originalTag)->toHtml();
+
+        $this->assertStringContainsString($originalTag, $html);
+
+        preg_match_all('#<source ([^>]+)>#msi', $html, $matches);
+        $this->assertNotEmpty($matches[0]);
+        foreach ($matches[0] as $match) {
+            $this->assertStringContainsString('sizes="100vw"', $match);
+            foreach (['alt', 'decoding', 'fetchpriority', 'loading', 'class'] as $attribute) {
+                $this->assertDoesNotMatchRegularExpression('/\s'.$attribute.'=/', $match);
+            }
+        }
+    }
+
+    /**
+     * @return void
      * @magentoConfigFixture current_store yireo_nextgenimages/settings/lazy_loading 1
      */
     public function testPictureCreationWithLazyLoading()
