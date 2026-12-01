@@ -38,6 +38,9 @@ A module `Foo_Bar` could add a `etc/di.xml` file to add a new convertor (a class
 ### Can I skip lazy loading of images?
 Yes, just add `fetchpriority="high"` to the image HTML of your choice.
 
+### Are PageBuilder background images (including mobile images) converted?
+Yes, as long as the setting **Convert CSS backgrounds** (`yireo_nextgenimages/settings/convert_css_backgrounds`) is enabled. This setting is disabled by default. PageBuilder renders the desktop and mobile background images of rows, banners and sliders as `background-image: url(...)` in a `<style>` block, and both URLs are replaced with their converted versions. No `<picture>` fallback exists for CSS backgrounds, so only enable this setting when all browsers that you support can display the converted format.
+
 ### Can I call upon the convertor directly?
 Yes, you can. You can inject the class `Yireo\NextGenImages\Image\ImageCollector` as a block argument via the XML layout (or alternatively use the LokiComponents `$viewModelFactory` or the Hyva `$viewModels` to instantiate it) and then call upon it as follows:
 
