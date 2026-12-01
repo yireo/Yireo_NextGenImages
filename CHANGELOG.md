@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 ### Fixed
 - Build correct media and static URLs when `pub/media` or `pub/static` is a symlink, instead of falling back to the web URL with store code (#102)
+- Remote storage: resolve tmp copies of `pub/media/...` and `pub/static/...` via the remote media and static directories, because Magento stores these under `media/` and `static/` instead of `pub/media/` and `pub/static/`
 
 ## [0.5.18] - 24 November 2026
 ### Security

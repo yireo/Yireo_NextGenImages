@@ -253,7 +253,60 @@ class FileTest extends AbstractTestCase
         );
     }
 
-    private function createPlugin(bool $remoteStorageEnabled): FilePlugin
+    /**
+     * Magento's remote storage stores the media folder under "media/", so a tmp copy of "pub/media/..."
+     * needs to be checked in the remote media directory, not in the remote root directory
+     */
+    public function testFileExistsChecksRemoteMediaDirectoryForPubMediaPath(): void
+    {
+        $tmpPath = '/var/www/html/var/tmp/pub/media/catalog/product/a/b/test.jpg';
+        $this->tmpDirectoryRead = $this->createMock(ReadInterface::class);
+        $this->tmpDirectoryRead->method('getRelativePath')
+            ->with($tmpPath)
+            ->willReturn('pub/media/catalog/product/a/b/test.jpg');
+
+        $this->remoteDirectoryRead->expects($this->never())->method('isExist');
+        $remoteMediaDirectoryRead = $this->createMock(ReadInterface::class);
+        $remoteMediaDirectoryRead->expects($this->once())
+            ->method('isExist')
+            ->with('catalog/product/a/b/test.jpg')
+            ->willReturn(true);
+
+        $plugin = $this->createPlugin(true, [DirectoryList::MEDIA => $remoteMediaDirectoryRead]);
+        $proceed = $this->createNeverCalledProceed();
+
+        $this->assertTrue($plugin->aroundFileExists($this->getFileSubject(), $proceed, $tmpPath));
+    }
+
+    public function testGetModificationTimeUsesRemoteStaticDirectoryForPubStaticPath(): void
+    {
+        $tmpPath = '/var/www/html/var/tmp/pub/static/frontend/Magento/luma/en_US/test.png';
+        $this->tmpDirectoryRead = $this->createMock(ReadInterface::class);
+        $this->tmpDirectoryRead->method('getRelativePath')
+            ->with($tmpPath)
+            ->willReturn('pub/static/frontend/Magento/luma/en_US/test.png');
+
+        $this->remoteDirectoryRead->expects($this->never())->method('stat');
+        $remoteStaticDirectoryRead = $this->createMock(ReadInterface::class);
+        $remoteStaticDirectoryRead->expects($this->once())
+            ->method('stat')
+            ->with('frontend/Magento/luma/en_US/test.png')
+            ->willReturn(['mtime' => 3333]);
+
+        $plugin = $this->createPlugin(true, [DirectoryList::STATIC_VIEW => $remoteStaticDirectoryRead]);
+
+        $this->assertSame(
+            3333,
+            $plugin->aroundGetModificationTime($this->getFileSubject(), $this->createNeverCalledProceed(), $tmpPath)
+        );
+    }
+
+    /**
+     * @param bool $remoteStorageEnabled
+     * @param array<string,ReadInterface> $remoteDirectoryReads Additional remote directories by directory code
+     * @return FilePlugin
+     */
+    private function createPlugin(bool $remoteStorageEnabled, array $remoteDirectoryReads = []): FilePlugin
     {
         $remoteStorageConfig = $this->createMock(RemoteStorageConfig::class);
         $remoteStorageConfig->method('isEnabled')->willReturn($remoteStorageEnabled);
@@ -264,9 +317,16 @@ class FileTest extends AbstractTestCase
             ->willReturn($this->tmpDirectoryRead);
 
         $targetDirectory = $this->createMock(TargetDirectory::class);
-        $targetDirectory->method('getDirectoryRead')
-            ->with(DirectoryList::ROOT)
-            ->willReturn($this->remoteDirectoryRead);
+        if (empty($remoteDirectoryReads)) {
+            $targetDirectory->method('getDirectoryRead')
+                ->with(DirectoryList::ROOT)
+                ->willReturn($this->remoteDirectoryRead);
+        } else {
+            $remoteDirectoryReads[DirectoryList::ROOT] = $this->remoteDirectoryRead;
+            $targetDirectory->method('getDirectoryRead')->willReturnCallback(
+                fn (string $directoryCode) => $remoteDirectoryReads[$directoryCode]
+            );
+        }
 
         return new FilePlugin($remoteStorageConfig, $targetDirectory, $filesystem);
     }
