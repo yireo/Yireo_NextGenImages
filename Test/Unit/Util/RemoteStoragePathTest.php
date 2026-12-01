@@ -46,6 +46,17 @@ class RemoteStoragePathTest extends AbstractTestCase
             ],
             'other pub folder' => ['pub/images/test.jpg', DirectoryList::ROOT, 'pub/images/test.jpg'],
             'folder starting with media' => ['pub/media2/test.jpg', DirectoryList::ROOT, 'pub/media2/test.jpg'],
+            'pub media without trailing slash' => ['pub/media', DirectoryList::ROOT, 'pub/media'],
+            'pub media folder itself' => ['pub/media/', DirectoryList::MEDIA, ''],
+            'absolute pub media path' => ['/pub/media/test.jpg', DirectoryList::ROOT, '/pub/media/test.jpg'],
+            'empty path' => ['', DirectoryList::ROOT, ''],
+            'folder starting with static' => ['pub/static2/test.jpg', DirectoryList::ROOT, 'pub/static2/test.jpg'],
+            'uppercase pub media' => ['Pub/Media/test.jpg', DirectoryList::ROOT, 'Pub/Media/test.jpg'],
+            'static traversal into media stays relative' => [
+                'pub/static/../media/test.jpg',
+                DirectoryList::STATIC_VIEW,
+                '../media/test.jpg',
+            ],
             'traversal stays relative' => [
                 'pub/media/../../app/etc/env.php',
                 DirectoryList::MEDIA,

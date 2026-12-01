@@ -301,6 +301,61 @@ class FileTest extends AbstractTestCase
         );
     }
 
+    public function testFileExistsFallsBackToLocalFileWhenPubMediaPathIsOutsideRemoteMediaDirectory(): void
+    {
+        $tmpPath = '/var/www/html/var/tmp/pub/media/../secret.jpg';
+        $this->tmpDirectoryRead = $this->createMock(ReadInterface::class);
+        $this->tmpDirectoryRead->method('getRelativePath')->willReturn('pub/media/../secret.jpg');
+
+        $this->remoteDirectoryRead->expects($this->never())->method('isExist');
+        $remoteMediaDirectoryRead = $this->createMock(ReadInterface::class);
+        $remoteMediaDirectoryRead->method('isExist')
+            ->with('../secret.jpg')
+            ->willThrowException(new ValidatorException(__('Path is outside of the directory')));
+
+        $plugin = $this->createPlugin(true, [DirectoryList::MEDIA => $remoteMediaDirectoryRead]);
+        $proceed = $this->createProceed(false, $tmpPath);
+
+        $this->assertFalse($plugin->aroundFileExists($this->getFileSubject(), $proceed, $tmpPath));
+    }
+
+    public function testGetModificationTimeUsesRemoteMediaDirectoryForPubMediaPath(): void
+    {
+        $tmpPath = '/var/www/html/var/tmp/pub/media/catalog/product/a/b/test.jpg';
+        $this->tmpDirectoryRead = $this->createMock(ReadInterface::class);
+        $this->tmpDirectoryRead->method('getRelativePath')->willReturn('pub/media/catalog/product/a/b/test.jpg');
+
+        $this->remoteDirectoryRead->expects($this->never())->method('stat');
+        $remoteMediaDirectoryRead = $this->createMock(ReadInterface::class);
+        $remoteMediaDirectoryRead->expects($this->once())
+            ->method('stat')
+            ->with('catalog/product/a/b/test.jpg')
+            ->willReturn(['mtime' => 4444]);
+
+        $plugin = $this->createPlugin(true, [DirectoryList::MEDIA => $remoteMediaDirectoryRead]);
+
+        $this->assertSame(
+            4444,
+            $plugin->aroundGetModificationTime($this->getFileSubject(), $this->createNeverCalledProceed(), $tmpPath)
+        );
+    }
+
+    public function testGetModificationTimeFallsBackToLocalFileWhenRemoteStaticStatThrowsException(): void
+    {
+        $tmpPath = '/var/www/html/var/tmp/pub/static/frontend/Magento/luma/en_US/test.png';
+        $this->tmpDirectoryRead = $this->createMock(ReadInterface::class);
+        $this->tmpDirectoryRead->method('getRelativePath')->willReturn('pub/static/frontend/Magento/luma/en_US/test.png');
+
+        $remoteStaticDirectoryRead = $this->createMock(ReadInterface::class);
+        $remoteStaticDirectoryRead->method('stat')
+            ->willThrowException(new FileSystemException(__('File does not exist')));
+
+        $plugin = $this->createPlugin(true, [DirectoryList::STATIC_VIEW => $remoteStaticDirectoryRead]);
+        $proceed = $this->createProceed(5555, $tmpPath);
+
+        $this->assertSame(5555, $plugin->aroundGetModificationTime($this->getFileSubject(), $proceed, $tmpPath));
+    }
+
     /**
      * @param bool $remoteStorageEnabled
      * @param array<string,ReadInterface> $remoteDirectoryReads Additional remote directories by directory code

@@ -3,6 +3,7 @@
 namespace Yireo\NextGenImages\Test\Unit\Plugin\Convertor;
 
 use Magento\Framework\App\Filesystem\DirectoryList;
+use Magento\Framework\Exception\ValidatorException;
 use Magento\Framework\Filesystem;
 use Magento\Framework\Filesystem\Directory\TargetDirectory;
 use Magento\Framework\Filesystem\Directory\WriteInterface;
@@ -471,6 +472,62 @@ class ConvertorInterfaceTest extends AbstractTestCase
         );
 
         $resultImage = new Image(self::TMP_ROOT.'/'.$targetRelative, '/media/catalog/product/a/b/test.webp');
+        $plugin = $this->createPlugin([], [DirectoryList::MEDIA => $remoteMediaDirectoryWrite]);
+        $result = $plugin->aroundConvertImage(
+            $this->getWebpSubject(),
+            fn () => $resultImage,
+            new Image(self::TMP_ROOT.'/'.$sourceRelative, '/media/catalog/product/a/b/test.jpg')
+        );
+        $this->assertSame($resultImage, $result);
+    }
+
+    public function testMovesResultOfPubStaticSourceToRemoteStaticDirectory(): void
+    {
+        $sourceRelative = 'pub/static/frontend/Magento/luma/en_US/test.png';
+        $targetRelative = 'pub/static/frontend/Magento/luma/en_US/test.webp';
+        $this->remoteStorageConfig->method('isEnabled')->willReturn(true);
+        $this->fileUtil->method('fileExists')->willReturn(true);
+        $this->fileUtil->method('needsConversion')->willReturn(true);
+        $this->tmpFileCopier->expects($this->once())->method('copy')->with($sourceRelative);
+        $this->tmpDriver->method('isExists')->willReturn(true);
+        $this->tmpDriver->expects($this->once())
+            ->method('rename')
+            ->with(
+                self::TMP_ROOT.'/'.$targetRelative,
+                self::REMOTE_ROOT.'/static/frontend/Magento/luma/en_US/test.webp',
+                $this->remoteDriver
+            );
+
+        $remoteStaticDirectoryWrite = $this->createMock(WriteInterface::class);
+        $remoteStaticDirectoryWrite->method('getAbsolutePath')->willReturnCallback(
+            fn (string $path) => self::REMOTE_ROOT.'/static/'.$path
+        );
+
+        $resultImage = new Image(self::TMP_ROOT.'/'.$targetRelative, '/static/frontend/Magento/luma/en_US/test.webp');
+        $plugin = $this->createPlugin([], [DirectoryList::STATIC_VIEW => $remoteStaticDirectoryWrite]);
+        $result = $plugin->aroundConvertImage(
+            $this->getWebpSubject(),
+            fn () => $resultImage,
+            new Image(self::TMP_ROOT.'/'.$sourceRelative, '/static/frontend/Magento/luma/en_US/test.png')
+        );
+        $this->assertSame($resultImage, $result);
+    }
+
+    public function testDoesNotMoveResultWhenPubMediaPathIsOutsideRemoteMediaDirectory(): void
+    {
+        $sourceRelative = 'pub/media/catalog/product/a/b/test.jpg';
+        $targetRelative = 'pub/media/../secret.webp';
+        $this->remoteStorageConfig->method('isEnabled')->willReturn(true);
+        $this->fileUtil->method('fileExists')->willReturn(true);
+        $this->fileUtil->method('needsConversion')->willReturn(true);
+        $this->tmpDriver->method('isExists')->willReturn(true);
+        $this->tmpDriver->expects($this->never())->method('rename');
+
+        $remoteMediaDirectoryWrite = $this->createMock(WriteInterface::class);
+        $remoteMediaDirectoryWrite->method('getAbsolutePath')
+            ->willThrowException(new ValidatorException(__('Path is outside of the directory')));
+
+        $resultImage = new Image(self::TMP_ROOT.'/'.$targetRelative, '/media/secret.webp');
         $plugin = $this->createPlugin([], [DirectoryList::MEDIA => $remoteMediaDirectoryWrite]);
         $result = $plugin->aroundConvertImage(
             $this->getWebpSubject(),
