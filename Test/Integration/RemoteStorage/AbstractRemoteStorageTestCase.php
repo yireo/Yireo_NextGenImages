@@ -3,6 +3,7 @@
 namespace Yireo\NextGenImages\Test\Integration\RemoteStorage;
 
 use Magento\Framework\App\Filesystem\DirectoryList;
+use Magento\Framework\Filesystem;
 use Magento\Framework\Filesystem\Driver\File as FileDriver;
 use Magento\Framework\Interception\PluginList\PluginList;
 use Magento\Framework\Interception\PluginListInterface;
@@ -15,6 +16,7 @@ use Yireo\NextGenImages\Test\Integration\Stub\Convertor\FakeWebpConvertor;
 use Yireo\NextGenImages\Test\Integration\Stub\RemoteStorage\EnabledRemoteStorageConfig;
 use Yireo\NextGenImages\Test\Integration\Stub\RemoteStorage\SandboxDriver;
 use Yireo\NextGenImages\Test\Integration\Stub\RemoteStorage\SandboxTargetDirectory;
+use Yireo\NextGenImages\Util\RemoteStoragePath;
 use Yireo\NextGenImages\Util\TmpFileCopier;
 
 /**
@@ -109,6 +111,18 @@ abstract class AbstractRemoteStorageTestCase extends AbstractTestCase
         return $this->remoteRoot.'/'.$relativePath;
     }
 
+    /**
+     * Get the key on the remote storage, like Magento stores "pub/media/foo.jpg" as "media/foo.jpg"
+     */
+    protected function getRemoteKey(string $relativePath): string
+    {
+        $directoryCode = RemoteStoragePath::getDirectoryCode($relativePath);
+        $uri = trim((string)$this->objectManager->get(Filesystem::class)->getUri($directoryCode), '/');
+        $path = RemoteStoragePath::getRelativePath($relativePath);
+
+        return $uri === '' ? $path : $uri.'/'.$path;
+    }
+
     private function addSharedInstance(object $instance, string $className): void
     {
         $this->objectManager->addSharedInstance($instance, $className);
@@ -128,7 +142,14 @@ abstract class AbstractRemoteStorageTestCase extends AbstractTestCase
     private function removeTestFiles(): void
     {
         $fileDriver = new FileDriver();
-        foreach ([$this->remoteRoot, $this->tmpRoot.'/media/'.self::TEST_FOLDER] as $folder) {
+        $folders = [
+            $this->remoteRoot,
+            $this->tmpRoot.'/media/'.self::TEST_FOLDER,
+            $this->tmpRoot.'/pub/media/'.self::TEST_FOLDER,
+            $this->tmpRoot.'/pub/static/'.self::TEST_FOLDER,
+        ];
+
+        foreach ($folders as $folder) {
             if (is_dir($folder)) {
                 $fileDriver->deleteDirectory($folder);
             }
