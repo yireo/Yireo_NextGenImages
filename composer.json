@@ -32,6 +32,7 @@
         "bitexpert/phpstan-magento": "^0.42",
         "ext-json": "*",
         "loki/magento2-functional-tests": "@dev",
+        "magento/module-media-storage": "^100.0",
         "phpstan/phpstan": "^2.0",
         "phpunit/phpunit": "^9.0|^10.0|^11.0",
         "yireo/magento2-integration-test-helper": "~0.0"
