@@ -21,6 +21,8 @@ class HtmlReplacerTest extends AbstractTestCase
 {
     private const XSS_IMAGE_URL = 'http://localhost/media/nextgenimages-xss-test/test1.jpg';
 
+    private const PAGEBUILDER_IMAGE_URL = 'http://localhost/media/nextgenimages-pagebuilder-test/';
+
     public function testReplaceWithNoImages()
     {
         $om = ObjectManager::getInstance();
@@ -341,6 +343,83 @@ class HtmlReplacerTest extends AbstractTestCase
                 true,
             ],
         ];
+    }
+
+    /**
+     * @magentoAppArea frontend
+     * @magentoConfigFixture current_store yireo_nextgenimages/settings/enabled 1
+     * @magentoConfigFixture current_store yireo_nextgenimages/settings/convert_css_backgrounds 1
+     */
+    public function testPageBuilderMobileBackgroundImageIsConverted()
+    {
+        $html = self::getPageBuilderBannerHtml('jpg');
+        [$resultingHtml, $webpFiles] = $this->replacePageBuilderHtml($html);
+
+        $this->assertSame(self::getPageBuilderBannerHtml('webp'), $resultingHtml);
+        $this->assertSame([true, true], $webpFiles);
+    }
+
+    /**
+     * @magentoAppArea frontend
+     * @magentoConfigFixture current_store yireo_nextgenimages/settings/enabled 1
+     * @magentoConfigFixture current_store yireo_nextgenimages/settings/convert_css_backgrounds 0
+     */
+    public function testPageBuilderMobileBackgroundImageIsSkippedWhenCssBackgroundsAreDisabled()
+    {
+        $html = self::getPageBuilderBannerHtml('jpg');
+        [$resultingHtml, $webpFiles] = $this->replacePageBuilderHtml($html);
+
+        $this->assertSame($html, $resultingHtml);
+        $this->assertSame([false, false], $webpFiles);
+    }
+
+    private function replacePageBuilderHtml(string $html): array
+    {
+        $om = ObjectManager::getInstance();
+        $urlConvertor = $om->get(UrlConvertor::class);
+        $mediaFolder = dirname($urlConvertor->getFilenameFromUrl(self::PAGEBUILDER_IMAGE_URL.'desktop.jpg'));
+
+        $fileDriver = $om->get(File::class);
+        if ($fileDriver->isDirectory($mediaFolder)) {
+            $fileDriver->deleteDirectory($mediaFolder);
+        }
+
+        $fileDriver->createDirectory($mediaFolder);
+        copy(__DIR__.'/../fixtures/images/test1.jpg', $mediaFolder.'/desktop.jpg');
+        copy(__DIR__.'/../fixtures/images/test2.jpg', $mediaFolder.'/mobile.jpg');
+
+        $convertorListing = $om->create(ConvertorListing::class, [
+            'convertors' => [$om->create(FakeWebpConvertor::class)],
+        ]);
+        $imageCollector = $om->create(ImageCollector::class, ['convertorListing' => $convertorListing]);
+        $htmlReplacer = $om->create(HtmlReplacer::class, ['imageCollector' => $imageCollector]);
+
+        try {
+            $resultingHtml = $htmlReplacer->replace($html);
+            $webpFiles = [
+                file_exists($mediaFolder.'/desktop.webp'),
+                file_exists($mediaFolder.'/mobile.webp'),
+            ];
+        } finally {
+            $fileDriver->deleteDirectory($mediaFolder);
+        }
+
+        return [$resultingHtml, $webpFiles];
+    }
+
+    private static function getPageBuilderBannerHtml(string $extension): string
+    {
+        $desktop = self::PAGEBUILDER_IMAGE_URL.'desktop.'.$extension;
+        $mobile = self::PAGEBUILDER_IMAGE_URL.'mobile.'.$extension;
+
+        return '<div data-content-type="banner" data-appearance="poster" data-element="main">'
+            .'<div class="pagebuilder-banner-wrapper background-image-6750a1b2c3d4e" data-background-images="'
+            .'{\&quot;desktop_image\&quot;:\&quot;'.$desktop.'\&quot;,\&quot;mobile_image\&quot;:\&quot;'.$mobile.'\&quot;}"'
+            .' data-background-type="image" data-element="wrapper"></div>'
+            .'<style type="text/css">.background-image-6750a1b2c3d4e {background-image: url('.$desktop.');}'
+            .'@media only screen and (max-width: 768px) {.background-image-6750a1b2c3d4e '
+            .'{background-image: url('.$mobile.');}}</style>'
+            .'</div>';
     }
 
     private function copyXssImages(): string
