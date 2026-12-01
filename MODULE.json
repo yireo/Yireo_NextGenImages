@@ -14,9 +14,12 @@
         "Yireo_IntegrationTestHelper"
     ],
     "modules": [
+        "Hyva_Theme",
         "Magento_AdminNotification",
+        "Magento_Authorization",
         "Magento_Backend",
         "Magento_Catalog",
+        "Magento_CatalogGraphQl",
         "Magento_CatalogInventory",
         "Magento_Checkout",
         "Magento_Cms",
@@ -27,6 +30,9 @@
         "Magento_Customer",
         "Magento_Directory",
         "Magento_Eav",
+        "Magento_EavGraphQl",
+        "Magento_GraphQl",
+        "Magento_GraphQlResolverCache",
         "Magento_Indexer",
         "Magento_LayeredNavigation",
         "Magento_MediaGalleryUiApi",
@@ -35,13 +41,16 @@
         "Magento_PageCache",
         "Magento_Payment",
         "Magento_Quote",
+        "Magento_QuoteGraphQl",
         "Magento_RemoteStorage",
         "Magento_Robots",
         "Magento_Rule",
         "Magento_Sales",
         "Magento_SalesSequence",
+        "Magento_Search",
         "Magento_Sitemap",
         "Magento_Store",
+        "Magento_StoreGraphQl",
         "Magento_Swatches",
         "Magento_Theme",
         "Magento_Variable",
@@ -121,9 +130,9 @@
         }
     ],
     "tests": {
-        "unit": 153,
-        "integration": 44,
-        "functional": 8
+        "unit": 259,
+        "integration": 94,
+        "functional": 26
     },
     "php_versions": [
         "8.2",
