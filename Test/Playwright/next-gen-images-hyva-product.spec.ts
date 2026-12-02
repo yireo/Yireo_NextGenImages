@@ -1,3 +1,5 @@
+import {readFileSync} from 'fs';
+import {join} from 'path';
 import {test, expect, configureNextGenImages, gotoOrSkip, hasConvertor, isThemeAvailable, themes} from './lib/next-gen-images';
 
 /**
@@ -58,5 +60,27 @@ test.describe('NextGenImages on Hyva product pages', function () {
         await expect.poll(() => page.evaluate(() => (window as any).ngiEvents.map((event: any) => event.name)))
             .toContain('configurable-options-init');
         expect(errors, 'Page errors').toEqual([]);
+    });
+});
+
+/**
+ * Custom gallery templates (Yireo/Yireo_Webp2#183) might not define a global initGallery() function, in which case
+ * the gallery wrapper should not throw a ReferenceError
+ */
+test.describe('NextGenImages gallery wrapper without initGallery', function () {
+    test('does not fail when initGallery does not exist', async function ({page}) {
+        const template = readFileSync(
+            join(__dirname, '../../view/frontend/templates/hyva/gallery-additions.phtml'),
+            'utf8'
+        );
+        const scriptContent = template.match(/<<<SCRIPT\n([\s\S]*?)\nSCRIPT;/)?.[1];
+        expect(scriptContent, 'Script of gallery-additions.phtml').toBeTruthy();
+
+        await page.goto('/');
+        expect(await page.evaluate('typeof initGallery')).toBe('undefined');
+
+        const result = await page.evaluate(`(() => { try { ${scriptContent}; return 'ok'; } catch (error) { return error.message; } })()`);
+        expect(result).toBe('ok');
+        expect(await page.evaluate('typeof initGallery')).toBe('undefined');
     });
 });
