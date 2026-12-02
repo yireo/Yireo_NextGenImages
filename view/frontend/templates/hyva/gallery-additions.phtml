@@ -6,6 +6,10 @@
 
 $script = <<<SCRIPT
     (function() {
+        if (typeof initGallery !== 'function') {
+            return;
+        }
+
         const originalInitGallery = initGallery;
         window.initGallery = function() {
             const galleryInitData = originalInitGallery();
