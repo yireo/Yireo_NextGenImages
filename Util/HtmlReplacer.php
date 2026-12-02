@@ -433,7 +433,9 @@ class HtmlReplacer
         return preg_replace_callback(
             self::CSS_BACKGROUND_DECLARATION_REGEX,
             function (array $matches) use ($quote): string {
-                if (substr_count(strtolower($matches[1]), 'url(') !== 1) {
+                if (substr_count(strtolower($matches[1]), 'url(') !== 1
+                    || !$this->isSingleBackgroundLayer($matches[1])
+                ) {
                     return $matches[0];
                 }
 
@@ -452,6 +454,40 @@ class HtmlReplacer
             },
             $style
         ) ?? $style;
+    }
+
+    private function isSingleBackgroundLayer(string $value): bool
+    {
+        if (!str_contains($value, ',')) {
+            return true;
+        }
+
+        if (str_contains($value, '/*') || str_contains($value, '\\')) {
+            return false;
+        }
+
+        $depth = 0;
+        $quote = '';
+        for ($i = 0, $length = strlen($value); $i < $length; ++$i) {
+            $char = $value[$i];
+            if ($quote !== '') {
+                if ($char === $quote) {
+                    $quote = '';
+                }
+            } elseif ($char === '"' || $char === "'") {
+                $quote = $char;
+            } elseif ($char === '(') {
+                ++$depth;
+            } elseif ($char === ')') {
+                if (--$depth < 0) {
+                    return false;
+                }
+            } elseif ($char === ',' && $depth === 0) {
+                return false;
+            }
+        }
+
+        return $depth === 0 && $quote === '';
     }
 
     /**

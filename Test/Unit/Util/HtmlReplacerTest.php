@@ -603,6 +603,10 @@ class HtmlReplacerTest extends AbstractTestCase
                 '<div style="background-image: url(/media/a.jpg);"></div>',
                 '<div style="background-image: url(/media/a.jpg); background-image: '.$jpgImageSet.';"></div>',
             ],
+            'commas in a single-layer shorthand color' => [
+                '<div style="background: rgb(0, 0, 0) url(/media/a.jpg)"></div>',
+                '<div style="background: rgb(0, 0, 0) url(/media/a.jpg); background-image: '.$jpgImageSet.'"></div>',
+            ],
             'quoted url without trailing semicolon' => [
                 '<div class="x" style="background-image:url(\'/media/a.jpg\')">x</div>',
                 '<div class="x" style="background-image:url(\'/media/a.jpg\'); background-image: '.$jpgImageSet.'">x</div>',
@@ -668,6 +672,14 @@ class HtmlReplacerTest extends AbstractTestCase
             'unsafe converted url' => ['<div style="background: url(/media/unsafe.jpg)"></div>'],
             'already converted url' => ['<div style="background: url(/media/a.jpg.webp)"></div>'],
         ];
+    }
+
+    public function testGradientBackgroundKeepsBothLayersWithoutCollectingImages(): void
+    {
+        $html = '<div style="background-image: linear-gradient(transparent, black), url(/media/a.jpg)"></div>';
+
+        $this->assertSame($html, $this->getHtmlReplacerForCssBackgrounds()->replace($html));
+        $this->assertSame([], $this->collectedUrls);
     }
 
     public function testCssBackgroundReplacementIsIdempotent()
