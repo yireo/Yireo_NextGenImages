@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.1] - 10 December 2026
+### Fixed
+- Inline CSS backgrounds with multiple layers (like a gradient over an image) are no longer broken by the `image-set()` replacement (#106)
+- Hyvä: custom gallery templates without a global `initGallery()` function no longer throw a ReferenceError (yireo/Yireo_Webp2#183)
+
 ## [0.6.0] - 01 December 2026
 ### Added
 - Add `image-set()` with the original image as fallback to inline CSS backgrounds and to PageBuilder desktop and mobile background images, instead of replacing the image URL everywhere in the block (#5)
