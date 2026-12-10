@@ -130,9 +130,9 @@
         }
     ],
     "tests": {
-        "unit": 259,
+        "unit": 260,
         "integration": 94,
-        "functional": 26
+        "functional": 31
     },
     "php_versions": [
         "8.2",
