@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2] - 22 December 2026
+### Fixed
+- Hyvä product pages without a callable `initConfigurableOptions()` no longer throw a JavaScript error (#107).
+
 ## [0.6.1] - 10 December 2026
 ### Fixed
 - Inline CSS backgrounds with multiple layers (like a gradient over an image) are no longer broken by the `image-set()` replacement (#106)
