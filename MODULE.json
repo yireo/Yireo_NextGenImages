@@ -132,7 +132,7 @@
     "tests": {
         "unit": 260,
         "integration": 94,
-        "functional": 31
+        "functional": 32
     },
     "php_versions": [
         "8.2",
