@@ -6,6 +6,10 @@
 
 $script = <<<SCRIPT
     (function() {
+        if (typeof initConfigurableOptions !== 'function') {
+            return;
+        }
+
         const originalInitConfigurableOptions = initConfigurableOptions;
         window.initConfigurableOptions = function(productId, optionConfig) {
             document.dispatchEvent(new CustomEvent('configurable-options-init', {detail: optionConfig}));

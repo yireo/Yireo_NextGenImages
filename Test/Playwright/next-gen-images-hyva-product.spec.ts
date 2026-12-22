@@ -84,3 +84,17 @@ test.describe('NextGenImages gallery wrapper without initGallery', function () {
         expect(await page.evaluate('typeof initGallery')).toBe('undefined');
     });
 });
+
+test('configurable wrapper does nothing without a Hyva initializer', async function ({page}) {
+    const template = readFileSync(
+        join(__dirname, '../../view/frontend/templates/hyva/configurable-additions.phtml'),
+        'utf8'
+    );
+    const scriptContent = template.match(/<<<SCRIPT\n([\s\S]*?)\nSCRIPT;/)?.[1];
+    expect(scriptContent, 'Script of configurable-additions.phtml').toBeTruthy();
+
+    await page.goto('about:blank');
+    expect(await page.evaluate('typeof initConfigurableOptions')).toBe('undefined');
+    await page.evaluate(scriptContent!);
+    expect(await page.evaluate('typeof initConfigurableOptions')).toBe('undefined');
+});
