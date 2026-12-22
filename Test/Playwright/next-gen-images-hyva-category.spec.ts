@@ -12,7 +12,11 @@ const listings = [
     {name: 'category page', url: '/men/tops-men/hoodies-and-sweatshirts-men.html'},
     {name: 'search results', url: '/catalogsearch/result/?q=hoodie'},
 ];
-const scriptMarker = 'yireo-nextgenimages-product-item-image-update';
+function countListingWrappers(page: Page) {
+    return page.locator('script').evaluateAll(scripts =>
+        scripts.filter(script => script.textContent?.includes('const wrapInitProductItemImage')).length
+    );
+}
 
 const recordImageUpdates = async function (page: Page) {
     await page.addInitScript(() => {
@@ -58,7 +62,7 @@ test.describe('NextGenImages on Hyva product listings', function () {
 
             const webpSources = page.locator('.product-item picture source[type="image/webp"]');
             expect(await webpSources.count(), 'WebP sources of product items').toBeGreaterThan(0);
-            expect(await page.locator('script', {hasText: scriptMarker}).count()).toBe(1);
+            expect(await countListingWrappers(page)).toBe(1);
             expect(errors, 'Page errors').toEqual([]);
         });
 
@@ -87,7 +91,7 @@ test.describe('NextGenImages on Hyva product listings', function () {
         await configureNextGenImages(page, {}, hyva);
         await page.goto('/customer/account/login/');
 
-        expect(await page.locator('script', {hasText: scriptMarker}).count()).toBe(1);
+        expect(await countListingWrappers(page)).toBe(1);
         expect(errors, 'Page errors').toEqual([]);
     });
 });

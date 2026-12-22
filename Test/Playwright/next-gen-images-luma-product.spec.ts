@@ -17,9 +17,10 @@ async function expectWebpResponse(page: Page, url: string) {
 
 async function getRawHtml(page: Page, url: string): Promise<string> {
     await gotoOrSkip(page, url, 'Product not found (Luma sample data is not installed)');
-    await page.reload();
+    const response = await page.reload();
+    expect(response?.ok(), 'Product page response').toBe(true);
 
-    return page.content();
+    return response!.text();
 }
 
 test.describe('NextGenImages on Luma product pages', function () {
@@ -37,10 +38,11 @@ test.describe('NextGenImages on Luma product pages', function () {
 
     test('configurable JSON contains WebP images', async function ({page}) {
         await configureNextGenImages(page, {}, luma);
-        await getRawHtml(page, configurableProductUrl);
+        const html = await getRawHtml(page, configurableProductUrl);
 
-        const jsonConfig = await page.evaluate(() => {
-            for (const script of document.querySelectorAll('script[type="text/x-magento-init"]')) {
+        const jsonConfig = await page.evaluate(html => {
+            const storefront = new DOMParser().parseFromString(html, 'text/html');
+            for (const script of storefront.querySelectorAll('script[type="text/x-magento-init"]')) {
                 const data = JSON.parse(script.textContent ?? '{}');
                 for (const components of Object.values(data) as Record<string, any>[]) {
                     const options = components['Magento_Swatches/js/swatch-renderer']
@@ -56,7 +58,7 @@ test.describe('NextGenImages on Luma product pages', function () {
             }
 
             return null;
-        });
+        }, html);
         expect(jsonConfig, 'Swatch renderer jsonConfig').toBeTruthy();
 
         const images = Object.values(jsonConfig.images ?? {}).flat() as Record<string, string>[];

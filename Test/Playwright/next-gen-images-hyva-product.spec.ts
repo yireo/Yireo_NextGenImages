@@ -42,12 +42,21 @@ test.describe('NextGenImages on Hyva product pages', function () {
     });
 
     test('renders inline scripts with a CSP nonce', async function ({page}) {
-        await configureNextGenImages(page, {}, hyva);
-        await gotoOrSkip(page, simpleProductUrl, 'Product not found (Luma sample data is not installed)');
-
-        const script = page.locator('script', {hasText: 'originalInitGallery'});
-        await expect(script).toHaveCount(1);
-        expect(await script.evaluate(element => (element as HTMLScriptElement).nonce), 'Nonce').toBeTruthy();
+        const inlineScripts = 'csp/policies/storefront/scripts/inline';
+        try {
+            await configureNextGenImages(page, {[inlineScripts]: 0}, hyva);
+            const response = await gotoOrSkip(page, simpleProductUrl, 'Product not found (Luma sample data is not installed)');
+            const nonces = await page.locator('script').evaluateAll(scripts => scripts
+                .filter(script => script.textContent?.includes('originalInitGallery'))
+                .map(script => (script as HTMLScriptElement).nonce)
+            );
+            expect(nonces).toEqual([expect.stringMatching(/\S/)]);
+            const headers = await response!.allHeaders();
+            expect([headers['content-security-policy'], headers['content-security-policy-report-only']].join(';'))
+                .toContain(`'nonce-${nonces[0]}'`);
+        } finally {
+            await configureNextGenImages(page, {[inlineScripts]: 1}, hyva);
+        }
     });
 
     test('dispatches configurable-options-init on configurable products', async function ({page}) {
